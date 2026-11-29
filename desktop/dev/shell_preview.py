@@ -49,7 +49,7 @@ SHOTS = [
     ("04b-settings-local-full", "s=settings-local", "settings", 1360, 1500),
     ("04c-discord", "s=discord", "discord", 1360, 1000),
     ("05-settings-remote", "s=settings-remote", "settings", 1360, 880),
-    ("06-updates-available", "s=settings-update&repo=DesyncStudios/marquee", "updates", 1360, 880),
+    ("06-updates-available", "s=settings-update&repo=DesyncStudios/Marquee", "updates", 1360, 880),
     ("06a-strip", "s=settings-update", "general", 1360, 880),
     ("06b-updates-downloading", "s=settings-downloading", "updates", 1360, 880),
     ("06c-updates-error", "s=settings-update-error", "updates", 1360, 880),

@@ -35,6 +35,7 @@ every client.
 - [First-run setup](#first-run-setup)
 - [A token for the app](#a-token-for-the-app)
 - [Alerts for the tray](#alerts-for-the-tray)
+- [Marquee's Jellyfin key](#marquees-jellyfin-key)
 - [Discord bot settings](#discord-bot-settings)
 - [The Discord page](#the-discord-page)
 - [Rules for clients](#rules-for-clients)
@@ -527,6 +528,52 @@ The bot and Jellyfin are checked every 15 seconds, and a change must hold for
 two checks (30 s) before it's reported, so a blip isn't news.
 
 ---
+
+## Marquee's Jellyfin key
+
+Since 1.0.1 Marquee always reaches Jellyfin with a real **API key**, never a user's sign-in token.
+A sign-in token is a row on Jellyfin's Dashboard → Devices page that every request keeps fresh; an
+API key never is. Older Marquees could hold a sign-in token (whatever was pasted as
+`JELLYFIN_API_KEY`).
+
+On start (and again a few times while Jellyfin doesn't answer), and whenever the Jellyfin address
+or key is saved, Marquee checks its credential against GET /Auth/Keys:
+
+- **An API key:** nothing to do.
+- **A sign-in token with admin rights:** Marquee switches it for its own key, in this order:
+  1. it makes a key (POST /Auth/Keys?app=Marquee) and reads the new one back;
+  2. it checks the key works (GET /System/Info and GET /Sessions);
+  3. it saves the key, and the client and the live socket reconnect with it;
+  4. only then it signs the old token out (POST /Sessions/Logout), which removes its Devices row.
+
+  It only signs out a sign-in that Marquee itself made (its Devices row says app Marquee). Another app's sign-in
+  is left alone, and the message says so. If any step before 4 fails, nothing is signed out: the
+  old token stays, and the next start or **Switch now** tries again. A sign-out that fails after
+  the switch is retried at the next start.
+- **A sign-in token without admin rights:** it can't make a key. The message asks for an API key.
+
+`GET /api/settings` (and the answer to `POST /api/settings`) carries the state, never a token:
+
+```json
+"jellyfin_credential": {"kind": "sign_in", "status": "failed", "can_switch": true,
+                        "message": "Marquee is signed in as a user instead of using an API key, and couldn't switch to one just now. Press Switch now to try again, or paste an API key from Jellyfin → Dashboard → API Keys."}
+```
+
+- **`kind`:** `api_key`, `sign_in`, or `unknown` (not checked yet, Jellyfin not answering, or the
+  key is wrong: *Test connection* says which).
+- **`status`:**
+  - `""`: nothing to say;
+  - `switched`: switched and the old sign-in signed out;
+  - `left_alone`: switched, and another app's sign-in left in place;
+  - `failed`: a sign-in that couldn't be switched yet;
+  - `not_admin`: a sign-in without admin rights.
+- **`message`:** one plain sentence to show in Settings → Connection, or `""`.
+- **`can_switch`:** show **Switch now** (`true` while it's a sign-in).
+
+| Call | Answer |
+|---|---|
+| `GET /api/jellyfin/credential` | the `jellyfin_credential` object |
+| `POST /api/jellyfin/credential/switch` | **Switch now**: checks again and switches if it can; the object afterwards |
 
 ## Discord bot settings
 

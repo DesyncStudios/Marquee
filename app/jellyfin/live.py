@@ -48,7 +48,7 @@ def _ws_url(internal_url: str) -> str:
         base = "wss://" + base[len("https://"):]
     elif base.startswith("http://"):
         base = "ws://" + base[len("http://"):]
-    return f"{base}/socket?deviceId=marquee-live"
+    return f"{base}/socket"   # Jellyfin reads the device id from the header, not the URL
 
 
 def signature(sessions: list[dict]) -> tuple:

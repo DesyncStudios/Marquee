@@ -31,8 +31,11 @@ DISCORD_API = "https://discord.com/api/v10"
 TRANSPORT = None  # tests swap in an httpx.MockTransport
 _TOKEN_RE = re.compile(r"[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+")
 
-BAD_TOKEN_TEXT = ("Discord turned the token down. It may have been reset in the Developer Portal: "
-                  "copy a new one under Bot, Reset Token.")
+BAD_TOKEN_TEXT = ("Discord turned your bot's token down. It may have been reset: in the Developer Portal, "
+                  "open Bot, press Reset Token, and paste the new token.")
+# Discord ends a running bot's connection with this code when its token stops being valid (reset,
+# or the bot deleted). discord.py raises it as ConnectionClosed, not LoginFailure.
+AUTH_FAILED_CLOSE = 4004
 
 
 def clean_token(raw: str | None) -> str:
@@ -228,6 +231,14 @@ class BotRunner:
             self.problem = "error"
             self.error = "Discord wants a privileged intent turned on for this bot."
             log.warning(self.error)
+        except discord.ConnectionClosed as exc:
+            if getattr(exc, "code", None) == AUTH_FAILED_CLOSE:   # the token was reset while the bot ran
+                self.problem, self.error = "bad_token", BAD_TOKEN_TEXT
+                log.warning("Discord stopped accepting the bot token. Set a new one on the Discord page.")
+            else:
+                self.problem = "error"
+                self.error = "The bot lost its connection to Discord."
+                log.error("Discord bot stopped unexpectedly (ConnectionClosed, code %s)", getattr(exc, "code", "?"))
         except Exception as exc:  # noqa: BLE001 - keeps a bad token or network from crashing the web app
             self.problem = "error"
             self.error = f"The bot stopped: {type(exc).__name__}."

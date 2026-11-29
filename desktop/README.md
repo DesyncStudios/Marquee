@@ -211,7 +211,7 @@ There's no app store, so Marquee asks GitHub itself (`updates.py`):
 - About once a day, starting 45 seconds after Marquee opens, it reads the latest
   release of `UPDATE_REPO`. It looks for a `MarqueeSetup-<version>.exe` newer
   than the running version.
-- `UPDATE_REPO` is `DesyncStudios/marquee` (https://github.com/DesyncStudios/marquee).
+- `UPDATE_REPO` is `DesyncStudios/Marquee` (https://github.com/DesyncStudios/Marquee).
   Empty turns checks off, like Android's `BuildInfo.UPDATE_REPO`. The
   `MARQUEE_UPDATE_REPO` variable overrides it; the dev checks set it to `off`, so
   they never call GitHub.

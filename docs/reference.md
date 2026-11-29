@@ -29,7 +29,9 @@ the **discord.py** bot, on the same event loop.
 - Panels are Discord messages that the bot keeps up to date.
 - History, designs, panels and settings are stored in one SQLite database under `/config` (or the
   Windows app's data folder, `%LOCALAPPDATA%\Marquee`).
-- Marquee reads Jellyfin with an API key. Nothing is installed in Jellyfin.
+- Marquee reads Jellyfin with an API key, never a user's sign-in token. If it was given a
+  sign-in token, it switches to its own key by itself (since 1.0.1), so it never shows on
+  Jellyfin's Devices page. Nothing is installed in Jellyfin.
 
 **Two Jellyfin addresses matter:**
 

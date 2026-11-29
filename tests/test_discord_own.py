@@ -225,7 +225,7 @@ def test_a_new_install_starts_at_the_token_step(fresh):
     v = o.call("GET", "")
     assert v["configured"] is False and v["token_editable"] is True and v["token_where"] == ""
     assert v["bot"] == {"state": "off", "name": None, "id": None, "avatar": None, "error": ""}
-    assert v["invite_url"] == "" and v["guide_url"] == "https://github.com/DesyncStudios/marquee/blob/main/docs/discord-bot.md"
+    assert v["invite_url"] == "" and v["guide_url"] == "https://github.com/DesyncStudios/Marquee/blob/main/docs/discord-bot.md"
     assert v["added"] is False and v["servers"] == [] and v["server"] is None and v["channel"] is None
     assert [i["on"] for i in v["items"]] == [False, False, False] and v["setup_done"] is False
     assert v["available"] is False and v["reason"] == "Add your bot's token to start it."
@@ -689,7 +689,7 @@ def test_stack_36_with_the_bot_offline_still_reads_as_set_up(own):
     db = o.state.db
     asyncio.run(db.create_panel("Server status", "server_status", "456", None, 30, True))
     asyncio.run(db.create_panel("Now playing", "now_playing", "456", None, 30, True))
-    o.state.bot = None                                   # Marquee just started: Cottagebot not in yet
+    o.state.bot = None                                   # Marquee just started: the bot isn't in yet
     v = o.call("GET", "")
     assert v["configured"] is True and v["setup_done"] is True
     assert v["channel"] is None and v["channel_reason"] == CHANNEL_LATER     # no "#" with an empty name
@@ -726,3 +726,54 @@ def test_a_channel_never_comes_back_without_its_name(own):
     o.bot.ready = False
     v = o.call("GET", "")
     assert v["channel"] is None and v["channel_reason"]
+
+
+# ----------------------------------------------- a token Discord stops accepting
+def _bot_closed_with(code):
+    import discord
+    from test_setup_api import FakeBot
+
+    class ClosedBot(FakeBot):
+        async def start(self, token):
+            self.token = token
+            raise discord.ConnectionClosed(SimpleNamespace(close_code=code), shard_id=None, code=code)
+
+    return ClosedBot
+
+
+def _run_until_settled(state):
+    async def go():
+        await state.bot_runner.apply()
+        for _ in range(100):
+            if state.bot_runner.status()["state"] != "connecting":
+                break
+            await asyncio.sleep(0.01)
+        st = state.bot_runner.status()
+        view = await __import__("app.discord_own", fromlist=["get"]).get(state).view()
+        await state.bot_runner.stop()
+        return st, view
+
+    return asyncio.run(go())
+
+
+def test_a_token_reset_while_the_bot_runs_reads_as_bad_token(monkeypatch):
+    """Discord ends the gateway with 4004 when the token is reset or the bot deleted: that's the
+    token step again, in plain words, not a technical "ConnectionClosed"."""
+    from app.bot.runner import BAD_TOKEN_TEXT
+
+    monkeypatch.setattr("app.bot.client.MarqueeBot", _bot_closed_with(4004))
+    state = make_state()
+    asyncio.run(state.save_discord(token=GOOD_TOKEN))
+    st, view = _run_until_settled(state)
+    assert st["state"] == "bad_token" and st["error"] == BAD_TOKEN_TEXT
+    assert BAD_TOKEN_TEXT.startswith("Discord turned your bot's token down")
+    assert view["bot"]["state"] == "bad_token" and view["reason"] == BAD_TOKEN_TEXT and view["available"] is False
+    assert GOOD_TOKEN not in json.dumps(view)
+
+
+def test_other_gateway_closes_stay_a_plain_error(monkeypatch):
+    monkeypatch.setattr("app.bot.client.MarqueeBot", _bot_closed_with(4000))
+    state = make_state()
+    asyncio.run(state.save_discord(token=GOOD_TOKEN))
+    st, _ = _run_until_settled(state)
+    assert st["state"] == "error" and st["error"] == "The bot lost its connection to Discord."

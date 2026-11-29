@@ -50,7 +50,7 @@ HISTORY = 100      # recent messages looked at per channel when clearing
 REMEMBER = 50      # test messages and heads-ups remembered per channel, for Clear
 TOKEN_WAIT = 8.0   # seconds to wait for a new token's bot to sign in
 # Where the "put the token in Portainer or Docker instead" guide lives (docs/discord-bot.md).
-GUIDE_URL = "https://github.com/DesyncStudios/marquee/blob/main/docs/discord-bot.md"
+GUIDE_URL = "https://github.com/DesyncStudios/Marquee/blob/main/docs/discord-bot.md"
 STATES = ("off", "connecting", "online", "bad_token", "error")
 
 

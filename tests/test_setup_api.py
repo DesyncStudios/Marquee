@@ -254,7 +254,7 @@ def test_discord_refuses_a_token_discord_turns_down():
     state = make_state()
     with make_client(state) as client:
         r = client.post("/api/discord/config", json={"token": BAD_TOKEN})
-        assert r.status_code == 400 and "turned the token down" in r.json()["detail"]
+        assert r.status_code == 400 and "turned your bot's token down" in r.json()["detail"]
         assert "discord" not in state.db.meta and state.bot is None
         r = client.post("/api/discord/config", json={"token": "not a token"})
         assert r.status_code == 400 and "doesn't look like a bot token" in r.json()["detail"]

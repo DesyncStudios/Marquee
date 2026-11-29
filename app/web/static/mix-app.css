@@ -745,3 +745,11 @@ svg.chart.narrow text.x2 { display: none; }
 /* About: Marquee's home on GitHub. */
 .about-sub { margin: 18px 0 8px; font: 600 14px var(--font-ui); color: var(--ink); }
 .about-links { flex-wrap: wrap; gap: 8px; }
+
+/* Settings → Connection: Marquee's own Jellyfin API key (a quiet line, or the server's sentence and Switch now). */
+.jf-cred { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 2px 0 12px; font: 400 14px/20px var(--font-ui); }
+.jf-cred.ok { flex-wrap: nowrap; align-items: flex-start; color: var(--ink-muted); }
+.jf-cred.ok span { min-width: 0; }
+.jf-cred.ok svg { width: 16px; height: 16px; flex: none; margin-top: 2px; stroke: var(--ok); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.jf-cred.warn { padding: 12px 14px; border-radius: 10px; background: var(--warn-wash); color: var(--ink); }
+.jf-cred .jf-cred-msg { flex: 1 1 320px; min-width: 0; }

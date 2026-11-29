@@ -33,7 +33,7 @@ def test_signature_ignores_progress():
 
 
 def test_ws_url():
-    assert live_mod._ws_url("http://jellyfin:8096/") == "ws://jellyfin:8096/socket?deviceId=marquee-live"
+    assert live_mod._ws_url("http://jellyfin:8096/") == "ws://jellyfin:8096/socket"   # no ignored ?deviceId=
     assert live_mod._ws_url("https://jf.example.com").startswith("wss://jf.example.com/socket")
 
 

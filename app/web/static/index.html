@@ -4,17 +4,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Marquee — The One Stop for Admins</title>
-  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=78" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png?v=78" />
-  <link rel="icon" type="image/png" sizes="16x16" href="/static/img/favicon-16.png?v=78" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=79" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png?v=79" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/img/favicon-16.png?v=79" />
   <meta name="theme-color" content="#0B0C0F" />
   <script>(function(){var ok=["graphite","daylight","carbon","aurora","nebula","emerald","sunset","crimson","mono"],t="graphite";try{t=localStorage.getItem("marquee_theme")||"graphite";if(!localStorage.getItem("marquee_mix")){if(t==="carbon")t="graphite";localStorage.setItem("marquee_theme",t);localStorage.setItem("marquee_mix","1");}}catch(e){}if(ok.indexOf(t)<0)t="graphite";document.documentElement.setAttribute("data-theme",t);})();</script>
   <!-- Every font is served by Marquee itself (Geist, in mix.css): the console
        makes no calls to font hosts. -->
-  <link rel="stylesheet" href="/static/styles.css?v=78" />
-  <link rel="stylesheet" href="/static/mix.css?v=78" />
-  <link rel="stylesheet" href="/static/mix-app.css?v=78" />
-  <link rel="stylesheet" href="/static/mix-pages.css?v=78" />
+  <link rel="stylesheet" href="/static/styles.css?v=79" />
+  <link rel="stylesheet" href="/static/mix.css?v=79" />
+  <link rel="stylesheet" href="/static/mix-app.css?v=79" />
+  <link rel="stylesheet" href="/static/mix-pages.css?v=79" />
 </head>
 <body data-type="now_playing" data-np-layout="cards">
   <div class="app">
@@ -309,7 +309,7 @@
             <div class="hero-label">Live preview <span class="muted" id="hero-note">· real data from your server</span></div>
             <div class="discord-stage">
               <div class="dc-msg">
-                <img class="dc-avatar" src="/static/img/marquee-icon-compact.svg?v=78" alt="" />
+                <img class="dc-avatar" src="/static/img/marquee-icon-compact.svg?v=79" alt="" />
                 <div class="dc-content">
                   <div class="dc-head"><span class="dc-name">Marquee</span><span class="dc-bot">APP</span><span class="dc-time">today at 12:00</span></div>
                   <div id="discord-preview"></div>
@@ -435,6 +435,7 @@
           <div class="set-card-title"><div><div class="eyebrow">MEDIA</div><div class="set-h"><span data-icon="drive"></span> Jellyfin</div><p class="muted">The primary media-service connection used by Marquee for libraries, sessions, users, artwork, and server administration.</p></div><span class="set-live"><span class="status-dot"></span> Connection</span></div>
           <div class="field"><label>Internal URL <small>(bot → server, e.g. http://jellyfin:8096)</small></label><input id="s-internal" /></div>
           <div class="field"><label>Jellyfin public URL <small>(posters & default links in Discord, e.g. https://jellyfin.example.com)</small></label><input id="s-public" placeholder="https://…" /></div>
+          <div id="jf-cred" class="jf-cred" hidden></div>
           <div class="field"><label>Jellyfin API key</label><input id="s-apikey" type="password" placeholder="•••••• (unchanged)" /></div>
           <div class="field"><label>Deep-link template <small>(optional — open links in Moonfin/another client. Use <code>{id}</code>. Blank = Jellyfin web.)</small></label><input id="s-deeplink" placeholder="https://media.example.com/Moonfin/Web/#/details?id={id}" /></div>
           <div class="field"><label>Link label <small>(name for the server link in embeds &amp; <code>{{np.jellyfin_link}}</code> — e.g. your server's name. Blank = Jellyfin.)</small></label><input id="s-linklabel" placeholder="Home Media" /></div>
@@ -720,7 +721,7 @@
     <a href="#" data-tab="more"><span class="ic-slot" data-icon="more"></span>More</a>
   </nav>
 
-  <script src="/static/app.js?v=78"></script>
-  <script src="/static/mix.js?v=78"></script>
+  <script src="/static/app.js?v=79"></script>
+  <script src="/static/mix.js?v=79"></script>
 </body>
 </html>

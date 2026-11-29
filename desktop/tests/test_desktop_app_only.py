@@ -584,7 +584,7 @@ def test_notices_and_licence_texts_open_from_about(monkeypatch, tmp_path):
         assert md.Api(d).open_notices()["ok"] and opened == [md.NOTICES_URL] and started == []
         (tmp_path / "licenses").mkdir()
         assert md.Api(d).open_notices()["ok"] and started == [str(tmp_path / "licenses")]
-        assert md.NOTICES_URL.startswith("https://github.com/DesyncStudios/marquee/")
+        assert md.NOTICES_URL.startswith("https://github.com/DesyncStudios/Marquee/")
     finally:
         d.watch.stop()
 

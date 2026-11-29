@@ -187,6 +187,10 @@ async def lifespan(app: FastAPI):
     if not state.discord_token:
         log.info("No Discord bot token yet. The console runs; add the bot in Settings, Discord bot.")
     state.spawn(_refresh_server_name(state), "marquee-server-name")
+    # A real Jellyfin API key, never a user's sign-in token (app/jellyfin/credential.py).
+    from .jellyfin import credential
+
+    state.spawn(credential.check_soon(state, credential.START_DELAYS), "marquee-jellyfin-key")
     from .alerts import AlertFeed  # the desktop app's tray feed (GET /api/alerts)
 
     state.alerts = AlertFeed(state)

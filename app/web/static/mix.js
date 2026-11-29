@@ -971,11 +971,12 @@ const dzHadSetup = (st) => !!st.setup_done || ((st.items || []).some((i) => i.on
 // The channel it used to post in is gone: it needs picking again.
 const dzLostChannel = (st) => !dzChName(st.channel) && (dzHadSetup(st) || !!st.channel_reason);
 function dzStepFor(st) {
+  // Discord turned the token down: the token step, set up or not, with the server's own sentence.
+  if (st.configured && st.bot && st.bot.state === "bad_token") return 2;
   // After setup: a channel Marquee can't find means picking one again. While the bot is offline it
   // can't list channels, so the everyday page says so instead (with channel_reason).
   if (st.setup_done) return dzChName(st.channel) || !dzOnline(st) ? 0 : 4;
   if (!st.configured) return dzHadSetup(st) ? 2 : 1;       // set up before but no token now: straight to the token
-  if (st.bot && st.bot.state === "bad_token") return 2;
   if (!st.added || !st.server) return 3;
   if (!dzChName(st.channel) || !st.channel.can_post) return 4;
   return 5;
@@ -1093,6 +1094,7 @@ function dzTokenHTML() {
   if (st.token_editable === false) {
     return `<div class="ez"><div class="ez-card">${dzStepsBar(2)}
       <h1>Your bot's token</h1>
+      ${bad && st.bot.error ? `<div class="ez-warn" role="alert">${DZ_WARN}<span><b>${mxEsc(st.bot.error)}</b></span></div>` : ""}
       <div class="ez-warn" role="status">${DZ_WARN}<span><b>${mxEsc(st.token_where || "Your bot's token is set outside Marquee.")}</b></span></div>
       <button class="ez-go" type="button" data-dz="refresh">Check again</button>
       ${dzNotice()}${dzNote()}
@@ -1101,7 +1103,7 @@ function dzTokenHTML() {
   return `<div class="ez"><div class="ez-card">${dzStepsBar(2)}
     <h1>Paste your bot's token</h1>
     <p class="lead">Paste the token you copied. Marquee checks it with Discord straight away.</p>
-    ${bad ? `<div class="ez-warn" role="alert">${DZ_WARN}<span><b>${mxEsc(st.bot.error || "Discord didn't accept that token.")}</b> Press <b>Reset Token</b> in the Developer Portal and paste the new one.</span></div>` : ""}
+    ${bad ? `<div class="ez-warn" role="alert">${DZ_WARN}<span>${st.bot.error ? `<b>${mxEsc(st.bot.error)}</b>` : "<b>Discord didn't accept that token.</b> Press <b>Reset Token</b> in the Developer Portal and paste the new one."}</span></div>` : ""}
     <div class="ez-secret"><label class="ez-label" for="dz-token">Bot token</label>
       <input id="dz-token" class="ez-input" type="${DZ.reveal ? "text" : "password"}" autocomplete="off" spellcheck="false" placeholder="Paste the token here">
       <button class="ez-reveal" type="button" data-dz="reveal">${DZ.reveal ? "Hide" : "Show"}</button></div>

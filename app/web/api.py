@@ -1073,9 +1073,16 @@ async def status(state: AppState = Depends(get_state)):
 
 
 # ------------------------------------------------------------------- settings
+def _settings_view(state: AppState, settings: Settings) -> dict:
+    from ..jellyfin import credential
+
+    # Whether Marquee reaches Jellyfin with a real API key (see app/jellyfin/credential.py).
+    return {**_mask_settings(settings), "jellyfin_credential": credential.get(state).view()}
+
+
 @router.get("/settings")
 async def get_settings(state: AppState = Depends(get_state)):
-    return _mask_settings(state.settings)
+    return _settings_view(state, state.settings)
 
 
 @router.post("/settings")
@@ -1108,8 +1115,14 @@ async def save_settings(body: SettingsIn, state: AppState = Depends(get_state)):
         seerr_url=(body.seerr_url or "").rstrip("/"),
         seerr_api_key=body.seerr_api_key if body.seerr_api_key else current.seerr_api_key,
     ))
+    jellyfin_changed = (new.jellyfin_internal_url, new.jellyfin_api_key) != (
+        current.jellyfin_internal_url, current.jellyfin_api_key)
     await state.save_settings(new)
-    return _mask_settings(new)
+    if jellyfin_changed:
+        from ..jellyfin import credential
+
+        state.spawn(credential.check_soon(state), "marquee-jellyfin-key")
+    return _settings_view(state, new)
 
 
 # Settings that are edited on their own cards (Drive health, Live sessions)
@@ -1146,7 +1159,23 @@ async def patch_settings(body: dict, state: AppState = Depends(get_state)):
             state.live.start()
         else:
             await state.live.stop()
-    return _mask_settings(new)
+    return _settings_view(state, new)
+
+
+@router.get("/jellyfin/credential")
+async def jellyfin_credential(state: AppState = Depends(get_state)):
+    """Is Marquee's Jellyfin credential a real API key? (No secrets.)"""
+    from ..jellyfin import credential
+
+    return credential.get(state).view()
+
+
+@router.post("/jellyfin/credential/switch")
+async def jellyfin_credential_switch(state: AppState = Depends(get_state)):
+    """"Switch now": check again, and switch a sign-in token for Marquee's own API key."""
+    from ..jellyfin import credential
+
+    return await credential.get(state).check(switch=True)
 
 
 @router.post("/jellyfin/test")

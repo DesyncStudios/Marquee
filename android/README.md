@@ -2,7 +2,7 @@
 
 Marquee on your phone, as a native app: what's playing, the drives, the
 Discord bot and the controls you need away from your PC. App ID `app.marquee`,
-Android 8 and newer. Version 1.0.0. Made by Desync Studios.
+Android 8 and newer. Version 1.0.1. Made by Desync Studios.
 
 ## The app
 
@@ -109,7 +109,7 @@ check their download is the real one:
 37:01:6d:58:54:14:b5:f0:04:b3:b1:40:8b:76:58:8e:23:9d:01:f7:2f:79:63:bf:1a:e7:1e:9f:db:cc:b6:b0
 ```
 
-Releases live at https://github.com/DesyncStudios/marquee/releases. The app
+Releases live at https://github.com/DesyncStudios/Marquee/releases. The app
 reads that repository's latest release (`BuildInfo.UPDATE_REPO`) at most once a
 day and offers a newer `Marquee-Android-<version>.apk` on Home, so every
 release must attach the APK under exactly that name.
@@ -128,7 +128,7 @@ PC, set `MARQUEE_KEYSTORE` and `MARQUEE_KEYSTORE_PASSWORD`. Never commit them.
 ## Licence
 
 Source available under the PolyForm Strict License 1.0.0 (`LICENSE` in
-https://github.com/DesyncStudios/marquee): free to read and to run; changed
+https://github.com/DesyncStudios/Marquee): free to read and to run; changed
 copies and redistribution aren't allowed. © 2026 Desync Studios.
 The fonts are under the SIL Open Font License 1.1 (`OFL-*.txt`, also bundled in
 `res/raw` for the About screen). The Desync Studios wordmark

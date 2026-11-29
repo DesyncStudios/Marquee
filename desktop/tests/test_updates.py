@@ -534,3 +534,17 @@ def test_fit_geometry_keeps_windows_on_screen(monkeypatch):
     assert g["x"] is None and g["w"] == 1000
     g = md.fit_geometry({"w": 1000, "h": 700, "x": 100, "y": 50, "max": True})
     assert (g["x"], g["y"], g["max"]) == (100, 50, True)
+
+
+def test_the_repository_name_is_matched_without_case():
+    """GitHub names aren't case-sensitive and its API answers in its own spelling: an update
+    from "desyncstudios/marquee" is the same repository as UPDATE_REPO "DesyncStudios/Marquee"."""
+    rel = {"html_url": "https://github.com/desyncstudios/marquee/releases/tag/v9.9.9", "assets": [
+        {"name": "MarqueeSetup-9.9.9.exe", "size": 5,
+         "browser_download_url": "https://github.com/desyncstudios/marquee/releases/download/v9.9.9/MarqueeSetup-9.9.9.exe"},
+        {"name": "MarqueeSetup-9.9.8.exe", "size": 5,
+         "browser_download_url": "https://github.com/someone-else/marquee/releases/download/v9.9.8/MarqueeSetup-9.9.8.exe"}]}
+    got = updates.pick_release(rel, "DesyncStudios/Marquee")
+    assert got and got["version"] == "9.9.9" and got["url"].startswith("https://github.com/desyncstudios/"), got
+    assert got["page"] == "https://github.com/desyncstudios/marquee/releases/tag/v9.9.9"
+    assert updates.pick_release({"assets": rel["assets"][1:]}, "DesyncStudios/Marquee") is None, "another repository's file never"

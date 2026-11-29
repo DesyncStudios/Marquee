@@ -32,7 +32,7 @@ log = logging.getLogger("marquee.updates")
 # The GitHub repository releases come from, as "owner/name". Empty turns update
 # checks off; Android's twin is BuildInfo.UPDATE_REPO. MARQUEE_UPDATE_REPO overrides
 # it ("off" turns checks off: the desktop dev checks set that, so they never call GitHub).
-UPDATE_REPO = "DesyncStudios/marquee"
+UPDATE_REPO = "DesyncStudios/Marquee"
 _repo_override = os.environ.get("MARQUEE_UPDATE_REPO")
 if _repo_override is not None:
     UPDATE_REPO = "" if _repo_override.strip().lower() in ("", "off", "none", "0", "false") else _repo_override.strip()
@@ -70,11 +70,13 @@ def compare(a: str, b: str) -> int:
 def pick_release(rel: dict, repo: str) -> dict | None:
     """The newest MarqueeSetup-<version>.exe in a GitHub release, or None."""
     best: dict | None = None
-    prefix = f"https://github.com/{repo}/releases/download/"
+    # GitHub owner and repository names aren't case-sensitive, and its API answers in its own
+    # spelling ("DesyncStudios/Marquee"): compare without case, keep the URL as GitHub gave it.
+    prefix = f"https://github.com/{repo}/releases/download/".lower()
     for a in rel.get("assets") or []:
         m = SETUP_ASSET.match(str(a.get("name") or ""))
         url = str(a.get("browser_download_url") or "")
-        if not m or not url.startswith(prefix):
+        if not m or not url.lower().startswith(prefix):
             continue
         if best is None or compare(m.group(1), best["version"]) > 0:
             digest = str(a.get("digest") or "")
@@ -83,7 +85,7 @@ def pick_release(rel: dict, repo: str) -> dict | None:
     if best is None:
         return None
     page = str(rel.get("html_url") or "")
-    best["page"] = page if page.startswith(f"https://github.com/{repo}/") else f"https://github.com/{repo}/releases"
+    best["page"] = page if page.lower().startswith(f"https://github.com/{repo}/".lower()) else f"https://github.com/{repo}/releases"
     best["notes"] = str(rel.get("body") or "").strip()[:NOTES_MAX]
     best["published"] = str(rel.get("published_at") or "")
     best["title"] = str(rel.get("name") or "")

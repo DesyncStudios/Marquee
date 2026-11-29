@@ -2259,6 +2259,7 @@ async function loadSettings() {
   $("#s-public").value = s.jellyfin_public_url || "";
   $("#s-apikey").value = "";
   $("#s-apikey").placeholder = s.has_api_key ? "•••••• (unchanged)" : "not set";
+  renderJfCred(s.jellyfin_credential);
   $("#s-deeplink").value = s.deep_link_template || "";
   if ($("#s-linklabel")) $("#s-linklabel").value = s.link_label || "";
   $("#s-paths").value = (s.storage_paths || []).join(", ");
@@ -2403,11 +2404,44 @@ async function loadBackups() {
     catch (e) { toast(e.message, "bad"); }
   }));
 }
+/* Marquee's own Jellyfin API key (1.0.1). Once it has switched: one quiet line. While it's still a
+   sign-in it couldn't switch (or not an admin): the server's sentence, and Switch now when it can.
+   The paste-a-key field is the Jellyfin API key field right below. Otherwise nothing shows. */
+function renderJfCred(c) {
+  const box = $("#jf-cred"); if (!box) return;
+  c = c || {};
+  const st = c.status || "";
+  if (c.kind === "api_key" && (st === "switched" || st === "left_alone")) {
+    box.className = "jf-cred ok"; box.hidden = false;
+    box.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>${escapeHtml(c.message || "Marquee uses its own Jellyfin API key.")}</span>`;
+    return;
+  }
+  if (st === "failed" || st === "not_admin") {
+    box.className = "jf-cred warn"; box.hidden = false;
+    box.innerHTML = `<span class="jf-cred-msg">${escapeHtml(c.message || "Marquee is signed in to Jellyfin instead of using an API key. Paste an API key below.")}</span>` +
+      (c.can_switch ? '<button type="button" class="btn sm" id="jf-cred-switch">Switch now</button>' : "") +
+      '<span class="test-result" id="jf-cred-result" role="status"></span>';
+    const b = $("#jf-cred-switch");
+    if (b) b.onclick = async () => {
+      b.disabled = true; b.textContent = "Switching…";
+      try { renderJfCred(await api("POST", "/jellyfin/credential/switch")); }
+      catch (e) { b.disabled = false; b.textContent = "Switch now"; const r = $("#jf-cred-result"); if (r) { r.className = "test-result bad"; r.textContent = e.message; } }
+    };
+    return;
+  }
+  box.hidden = true; box.innerHTML = "";
+}
+// Right after a save the check is still running ("unknown"): look again a moment later.
+function recheckJfCred(c) {
+  if (!c || c.kind !== "unknown") return;
+  [1500, 4000].forEach((ms) => setTimeout(async () => { try { renderJfCred(await api("GET", "/jellyfin/credential")); } catch (e) {} }, ms));
+}
 async function saveSettings() {
   const el = $("#save-result");
   if (el) { el.textContent = "Saving…"; el.className = "test-result"; }
   try {
-    await api("POST", "/settings", settingsBody());
+    const saved = await api("POST", "/settings", settingsBody());
+    if (saved && saved.jellyfin_credential) { renderJfCred(saved.jellyfin_credential); recheckJfCred(saved.jellyfin_credential); }
     if (el) { el.textContent = "✓ Saved"; el.className = "test-result ok"; }
     toast("Settings saved");
     pollHealth();
@@ -2447,7 +2481,7 @@ async function loadLogs() {
 
 /* ---- about ---- */
 // Marquee's home on GitHub: source, releases, licence and where to report a problem.
-const MX_REPO = "https://github.com/DesyncStudios/marquee";
+const MX_REPO = "https://github.com/DesyncStudios/Marquee";
 async function loadAbout() {
   const box = $("#about-content");
   if (!box) return;

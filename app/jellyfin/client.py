@@ -36,6 +36,11 @@ class JellyfinError(Exception):
     """Raised for any failure talking to Jellyfin (network, auth, bad status)."""
 
 
+# Labels Marquee's API-key sessions. Its own id, shared with no sign-in: signing a sign-in out
+# ends every session with that sign-in's device id (Jellyfin 12.4, SessionManager.cs:1844-1852).
+DEVICE_ID = "marquee-api-key"
+
+
 class JellyfinClient:
     def __init__(self) -> None:
         self.internal_url = ""
@@ -137,7 +142,7 @@ class JellyfinClient:
             "Authorization": (
                 f'MediaBrowser Token="{self.api_key}", '
                 'Client="Marquee", Device="Marquee", '
-                f'DeviceId="marquee-embed-studio", Version="{__version__}"'
+                f'DeviceId="{DEVICE_ID}", Version="{__version__}"'
             ),
         }
         if self.server_type == "emby":

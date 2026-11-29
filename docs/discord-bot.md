@@ -283,7 +283,7 @@ pushing each other off.
 
 | What you see | What to do |
 |---|---|
-| "Discord turned the token down" | The token was reset, or only part of it was copied. Press **Reset Token**, **Copy**, and paste it again. |
+| "Discord turned your bot's token down" | The token was reset, or only part of it was copied. Press **Reset Token**, **Copy**, and paste it again. |
 | "That's an ID, not the token" or "That doesn't look like a bot token" | You copied the Application ID, Public Key or Client Secret. The token is on the **Bot** page, under **Reset Token**. |
 | "Marquee can't reach Discord right now" | Marquee's server can't reach discord.com. Check its internet connection, then try again. |
 | The app says the token is set by the container | `DISCORD_TOKEN` is set in your stack or template. Change it there, or remove it to manage the token in the app. |

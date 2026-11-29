@@ -47,7 +47,7 @@ STATIC_DIR = ROOT / "app" / "web" / "static"
 # The bundled console needs a server whose /api/identity says api >= this (agreed with
 # the server side: API_VERSION in app/web/setup.py only rises when older consoles break).
 CONSOLE_API_MIN = 1
-NOTICES_URL = "https://github.com/DesyncStudios/marquee/blob/main/THIRD-PARTY-NOTICES.md"
+NOTICES_URL = "https://github.com/DesyncStudios/Marquee/blob/main/THIRD-PARTY-NOTICES.md"
 DATA = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")) / APP_NAME
 PREFS_FILE = DATA / "desktop.json"
 LOG_DIR = DATA / "logs"
