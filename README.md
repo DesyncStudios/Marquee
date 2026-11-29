@@ -1,385 +1,474 @@
-# Marquee
+<p align="center">
+  <img src="docs/img/banner.png" alt="Marquee: your Jellyfin server, live" width="100%">
+</p>
 
-[![Latest release](https://img.shields.io/github/v/release/DesyncStudios/marquee?label=release)](https://github.com/DesyncStudios/marquee/releases/latest)
-[![Docker image](https://github.com/DesyncStudios/marquee/actions/workflows/docker.yml/badge.svg)](https://github.com/DesyncStudios/marquee/actions/workflows/docker.yml)
-[![License: PolyForm Strict 1.0.0](https://img.shields.io/badge/license-PolyForm%20Strict%201.0.0-blue)](LICENSE)
+<p align="center">
+  <a href="https://github.com/DesyncStudios/Marquee/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/DesyncStudios/Marquee?label=release&color=3FD0FF"></a>
+  <a href="https://github.com/DesyncStudios/Marquee/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/DesyncStudios/Marquee/total?label=downloads&color=3FD0FF"></a>
+  <img alt="Jellyfin 10.10 or newer" src="https://img.shields.io/badge/Jellyfin-10.10%20or%20newer-AA5CC3">
+  <img alt="Server: Windows or Docker" src="https://img.shields.io/badge/server-Windows%20%C2%B7%20Docker-2E323B">
+  <img alt="Apps: Windows and Android" src="https://img.shields.io/badge/apps-Windows%20%C2%B7%20Android-2E323B">
+  <a href="LICENSE"><img alt="License: PolyForm Strict 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20Strict-9B8CFF"></a>
+</p>
 
-A live admin console and Discord bot for your Jellyfin server.
+<p align="center">
+  <a href="#install"><b>Download for Windows</b></a> ·
+  <a href="#docker">Run it in Docker</a> ·
+  <a href="#android">Android app</a> ·
+  <a href="docs/discord-bot.md">Set up the Discord bot</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#faq">FAQ</a>
+</p>
 
-**Marquee runs wherever Jellyfin runs; you only ever touch the Marquee app.**
-The app is the console. Marquee itself does the work next to Jellyfin: it
-records every play, reads that machine's drives and keeps the Discord bot
-online.
+<p align="center">
+  <img src="docs/img/hero-apps.png" alt="Marquee's Home page in the Windows app and on Android, with a demo server" width="100%">
+</p>
 
-## Get started
+**Your Jellyfin server, live.** Marquee watches your Jellyfin server for you. It shows who's watching
+right now, keeps every play in its own history, tells you before a drive fails, and runs your own
+Discord bot, which keeps live Now Playing cards in your server's channel.
 
-1. **Get the Marquee app** for Windows from
-   [the latest release](https://github.com/DesyncStudios/marquee/releases/latest): `MarqueeSetup-<version>.exe`,
-   or `Marquee-Portable.exe` if you'd rather not install it.
-2. **Jellyfin on this PC?** Install the app and start it. It finds Jellyfin,
-   asks you to sign in to Jellyfin once, and runs everything itself. That's
-   all. See [Jellyfin on this PC](#jellyfin-on-this-pc-the-windows-app).
-3. **Jellyfin on a separate server or NAS?** Add Marquee to that server once,
-   with Docker: Compose, Portainer, Unraid, Synology or TrueNAS. See
-   [Jellyfin on a server or NAS](#jellyfin-on-a-server-or-nas-docker). Then
-   open the app on a PC on the same network. It finds the server and walks you
+Install it on Windows in a minute, or in Docker next to Jellyfin, then open it from the Marquee app
+on Windows or Android. Free for home use, it runs on your own machine, and there's no account.
+
+## ✨ One app instead of four
+
+<p align="center"><img src="docs/img/one-app.png" alt="A stats tool, a plugin, a Discord bot and a status page, replaced by one Marquee" width="100%"></p>
+
+Most Jellyfin admins stitch together a stats tool, a plugin, a Discord bot and a status page.
+Marquee does all of it with one install and one small database file, and there's nothing to add to
+Jellyfin.
+
+## 🎬 What it does
+
+<p align="center"><img src="docs/img/what-it-does.png" alt="Live now playing, history and statistics, the Discord bot, server health, server admin and the apps" width="100%"></p>
+
+- 📺 **Live now playing.** Every stream with its poster, progress, quality and device: direct play
+  or transcoding, at a glance.
+- 📊 **History and statistics.** Marquee keeps its own record of every play: top shows, busiest
+  hours, every user and library. Bring your old history with you from a Jellystat backup or the
+  Playback Reporting plugin.
+- 🤖 **Your own Discord bot.** Now Playing, Server health and Storage posts that keep themselves up
+  to date in your channel, set up in a few guided steps. Design your own panels with a live
+  preview, plus slash commands and webhooks.
+- 🩺 **Server health.** Drive health, free space and Jellyfin's status, with an alert in Discord the
+  moment something changes.
+- 🛠️ **Server admin.** Run Jellyfin's tasks, scan libraries, restart Jellyfin, back up Marquee, and
+  approve requests from Seerr (Jellyseerr or Overseerr), all from one place.
+- 📱 **In your tray and in your pocket.** A Windows app that lives in your tray, and an Android app
+  with home-screen widgets. The iPhone app is next.
+
+**Also included:**
+- **Broadcast:** put a message on everyone's Jellyfin screen (needs a small Jellyfin plugin).
+- **Webhooks** to Discord or any web address when a play starts or ends, when something new
+  arrives, or on a schedule.
+- **Detail pages** for every user, library, title and IP address.
+- **Alerts** for drives and RAID arrays, and when someone keeps guessing your password.
+- **9 themes,** from Graphite and Daylight to Redline and Mono.
+- An optional IP-to-location lookup that never leaves your machine, API keys for your own scripts,
+  a log viewer and built-in docs.
+
+## ⚖️ How it compares
+
+| | Marquee | Jellyfin dashboard | Playback Reporting | Jellystat | Discord request bots |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Who's watching now | ✅ | ✅ | — | ✅ | — |
+| Watch history and statistics | ✅ | activity log | ✅ | ✅ | — |
+| Drive health and storage alerts | ✅ | — | — | — | — |
+| Live Discord panels you design | ✅ | — | — | — | — |
+| Approve Seerr requests | ✅ | — | — | — | some |
+| Windows app and Android widgets | ✅ | — | — | — | — |
+| Extra database to run | none | none | none | PostgreSQL | varies |
+
+Checked against each project's own docs in November 2026. Spotted something out of date? Open an
+issue.
+
+<a id="install"></a>
+## 🚀 Install
+
+> [!IMPORTANT]
+> **Install Marquee on the machine that runs Jellyfin, and leave it running.** It records plays,
+> reads the drives and keeps the bot online only while it's on, just like Jellyfin. Your phone and
+> other PCs then connect to it.
+
+**You need:** Jellyfin 10.10 or newer · a Jellyfin admin account · Windows 10 or 11, or Docker · a
+Discord server, only for the bot.
+
+Pick by where your Jellyfin runs. **On a Windows PC:** get the Windows app. **On a NAS, Unraid or a
+Linux server:** run Marquee in Docker next to it, then use the Windows app to set it up.
+
+> [!NOTE]
+> The console opens only in the Marquee apps for Windows and Android. A web browser pointed at
+> Marquee just shows where to get them.
+
+### 🪟 Windows
+
+Download the installer from [the latest release](https://github.com/DesyncStudios/Marquee/releases/latest)
+(`MarqueeSetup-<version>.exe`, or `Marquee-Portable.exe` if you'd rather not install it) and run it.
+Marquee finds Jellyfin on this PC. Sign in with your Jellyfin admin account, and that's it.
+
+Windows 10 (1809 or later) and 11, 64-bit. No admin rights needed.
+
+> [!WARNING]
+> **Windows may say "Windows protected your PC".** That's SmartScreen. It warns about new apps it
+> hasn't seen many people install yet. Click **More info**, then **Run anyway**. To check the file
+> first, compare its checksum with the one on the release page.
+
+<a id="android"></a>
+### 🤖 Android
+
+Download the APK from [the latest release](https://github.com/DesyncStudios/Marquee/releases/latest) on
+your phone and open it. Android asks once to allow installs from your browser. Then type your
+Marquee's address, sign in, and add the widgets.
+
+Android 8 or newer. The APK is signed with this key (SHA-256):
+`37:01:6D:58:54:14:B5:F0:04:B3:B1:40:8B:76:58:8E:23:9D:01:F7:2F:79:63:BF:1A:E7:1E:9F:DB:CC:B6:B0`
+
+<a id="docker"></a>
+### 🐳 Docker
+
+For a NAS, Unraid, Synology, TrueNAS or any Linux server, on the machine that runs Jellyfin:
+
+```yaml
+services:
+  marquee:
+    image: ghcr.io/desyncstudios/marquee:latest
+    container_name: marquee
+    restart: unless-stopped
+    ports:
+      - "8099:8099"
+    volumes:
+      - ./marquee-data:/config          # Marquee's data: keep this folder
+      - /path/to/your/media:/media:ro   # CHANGE: your media, so Marquee can show free space
+    environment:
+      - TZ=Etc/UTC                      # CHANGE: your time zone, so stats use your hours
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+```
+
+1. Save this as `docker-compose.yml` and change the two marked lines. Or download ours, with every
+   option explained:
+   `curl -fsSLO https://raw.githubusercontent.com/DesyncStudios/Marquee/main/docker-compose.yml`
+2. Run `docker compose up -d`.
+3. Open the Marquee app for Windows on a PC on the same network. It finds this server and walks you
    through setup.
-4. **Away from home?** A Cloudflare Tunnel or Tailscale works with either
-   setup. See [Remote access](#remote-access).
 
-The console opens only in the Marquee app. A web browser pointed at Marquee
-gets a "Marquee opens in its app" page that says where to get the app. The
-Android app opens a Marquee that's already set up.
+The [Docker guide](docs/docker.md) covers Portainer, Unraid, Synology and TrueNAS step by step, and
+updating, file permissions and drive temperatures too. Unraid users can use the template in
+[`deploy/unraid`](deploy/unraid/marquee.xml).
 
-## What it does
+## 🏁 After you install
 
-- **A live console** for your Jellyfin server:
-  - who's watching right now;
-  - play history and statistics, libraries and users;
-  - Seerr requests;
-  - Jellyfin's tasks, backups, and drive and RAID health.
-- **Discord panels that keep themselves up to date:**
-  - **Now Playing**, with real progress bars and buttons that open the title in
-    Jellyfin;
-  - **Server Status** and **Storage**;
-  - one-off **Announcements**.
-- **A visual builder** for every embed, with a live Discord-style preview fed
-  by your real server data. Click tokens to drop in live values, and add link
-  or private buttons. Interaction replies are private and keep working after
-  restarts.
-- **Reliable:**
-  - Jellyfin errors are contained;
-  - deleted messages are recreated;
-  - unchanged embeds are skipped, to respect Discord's rate limits.
-- **Alerts** for drives, arrays and repeated failed sign-ins, posted to a
-  Discord channel and to webhooks.
+1. **Connect Jellyfin.** Sign in with a Jellyfin admin account. Marquee makes its own API key and
+   doesn't keep your password.
+2. **Choose a password,** so only you can open the console. You can skip it at home, but you need
+   it to open Marquee from outside.
+3. **Add your Discord bot** if you want live posts in a channel. Optional. The **Discord** page walks
+   you through it in a few minutes. [Every click](docs/discord-bot.md)
+4. **Bring in your old history** from Jellystat or Playback Reporting, in Settings → Maintenance.
+   Optional.
+5. **Get the phone app,** and add its widgets to your home screen.
+
+<a id="guides"></a>
+## 📖 Guides
+
+<details>
+<summary>🤖 <b>Set up your Discord bot</b> · about 5 minutes</summary>
+
+<br>
+
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications), click **New
+   Application** and name it, for example "Marquee".
+2. Go to **Bot**, click **Reset Token** and copy the token. Treat it like a password. Leave the three
+   "Privileged Gateway Intents" switches off: Marquee doesn't need them.
+3. In Marquee, open the **Discord** page and paste the token under **Paste your bot's token**.
+   Marquee checks it with Discord and starts the bot. (In Docker you can set `DISCORD_TOKEN`
+   instead.)
+4. Press **Add your bot to your server**, pick your server and click **Authorize**. The bot only asks
+   to view channels, send messages, embed links, attach files and use external emoji.
+5. Choose the channel and what to post: Now playing, Server health and Storage. Press **Finish**. The
+   bot keeps them up to date from then on.
+
+Slash commands: `/nowplaying`, `/storage`, and for admins `/marquee_panel` and `/marquee_refresh`.
+Admins are the people you list in Settings, Discord bot, or anyone with Manage Server if you list
+nobody.
+
+Every click, the Docker way and troubleshooting: [docs/discord-bot.md](docs/discord-bot.md).
+
+</details>
+
+<details>
+<summary>🌍 <b>Open Marquee away from home</b></summary>
+
+<br>
+
+- **Windows app:** Settings → Remote access sets it up for you. **Tailscale** keeps Marquee private
+  to your own devices. A **Cloudflare Tunnel** gives it an address anyone can reach, so Marquee makes
+  you set a password first.
+- **Docker:** use your own Tailscale, Cloudflare Tunnel or reverse proxy, and set a password first.
+  Do the first setup at home: setup only answers on your own network.
+- Don't forward port 8099 on your router. The options above are safer and need no open ports.
+
+</details>
+
+<details>
+<summary>🔁 <b>Update Marquee</b></summary>
+
+<br>
+
+- **Windows app:** it tells you in the tray and in Settings → Updates. Click **Install**. Your data
+  stays.
+- **Docker:** run `docker compose pull`, then `docker compose up -d`. Your data stays in your
+  `marquee-data` folder.
+- **Android:** the app tells you. Download the new APK and open it. It installs over the old one and
+  keeps your settings.
+
+</details>
+
+<details>
+<summary>💾 <b>Back up, restore or move to a new machine</b></summary>
+
+<br>
+
+- Settings → Maintenance: back up now, download a backup, or restore one from the list or from a
+  file.
+- Automatic backups are off until you turn them on there. Every 24 hours is a good start, and
+  Marquee keeps the last 7.
+- To move, install Marquee on the new machine and restore your latest backup.
+- A backup holds everything, keys and tokens included, so keep it as private as a password.
+
+</details>
+
+<details>
+<summary>🗑️ <b>Uninstall</b></summary>
+
+<br>
+
+- **Windows:** Settings → Apps → Marquee → Uninstall. It asks whether to delete your data too, and
+  keeps it unless you say so.
+- **Docker:** run `docker compose down`. Delete the `marquee-data` folder if you don't want the data.
+- **Jellyfin:** remove the "Marquee" API key in Jellyfin's Dashboard → API Keys.
+- **Discord:** remove your bot from your server, or delete it in the Developer Portal.
+
+</details>
+
+<details>
+<summary>📚 <b>The technical reference</b></summary>
+
+<br>
+
+- [Reference](docs/reference.md): how Marquee works, every setting, design tokens, live sessions,
+  drive health, Seerr, troubleshooting and security.
+- [Docker guide](docs/docker.md): Compose, Portainer, Unraid, Synology and TrueNAS.
+- [Discord bot guide](docs/discord-bot.md): every click, and troubleshooting.
+- [Setup and app API](docs/setup-api.md): what the Marquee apps call.
+- [Third-party notices](THIRD-PARTY-NOTICES.md): the parts made by others, and their licences.
+
+</details>
+
+<a id="screenshots"></a>
+## 📸 Screenshots
+
+| | |
+|:---:|:---:|
+| <img src="docs/img/screen-live.png" alt="Live server: throughput, stream map and drives" width="100%"><br>**Live server:** throughput, stream map, drives | <img src="docs/img/screen-activity.png" alt="Activity: every play as it happens, with who, what and on which device" width="100%"><br>**Activity:** every play, who and on what |
+| <img src="docs/img/screen-statistics.png" alt="Statistics: top shows and the prime-time heatmap" width="100%"><br>**Statistics:** top shows, prime-time heatmap | <img src="docs/img/screen-windows-setup.png" alt="The Windows app's first start" width="100%"><br>**Windows setup:** first start, two minutes |
+| <img src="docs/img/screen-discord-setup.png" alt="The Discord page's guided steps for your own bot" width="100%"><br>**Discord page:** your bot, set up in a few guided steps | <img src="docs/img/screen-discord-channel.png" alt="Live Now Playing and Server health posts in a Discord channel" width="100%"><br>**In Discord:** live posts in a channel |
+| <img src="docs/img/screen-android-home.png" alt="Marquee's Home page in the Android app" width="260"><br>**Android:** Home on your phone | <img src="docs/img/screen-android-widgets.png" alt="Android widgets: stats, now playing and recently added" width="260"><br>**Android widgets:** stats, now playing, recently added |
+
+## 🧭 How it fits together
+
+<p align="center"><img src="docs/img/how-it-fits.png" alt="Jellyfin, Marquee on the Jellyfin machine, and the Windows app, the Android app and Discord" width="100%"></p>
+
+- **Your Jellyfin:** Marquee reads it with an API key. Nothing is installed in Jellyfin.
+- **Marquee:** on the Jellyfin machine, in the Windows app or in Docker. It keeps the history and
+  runs your Discord bot.
+- **Where you see it:** the Windows app, the Android app, and Discord.
+
+<a id="faq"></a>
+## ❓ FAQ
+
+<details>
+<summary><b>Is it free?</b></summary>
+
+<br>
+
+Yes, for home and any other noncommercial use. No account, no subscription, no ads.
+
+</details>
+
+<details>
+<summary><b>Can I open it in a web browser?</b></summary>
+
+<br>
+
+No. The console opens only in the Marquee apps for Windows and Android, which keeps it simple and
+safe. A browser pointed at Marquee shows where to get the apps. The iPhone app is in the works.
+
+</details>
+
+<details>
+<summary><b>Can I change the code or share it?</b></summary>
+
+<br>
+
+No. You can read it and run it for free, but the license doesn't allow changes or copies, so there's
+one Marquee and it always comes from here. Got an idea? Open an issue. See
+[the license in plain English](#license).
+
+</details>
+
+<details>
+<summary><b>Does it send my data anywhere?</b></summary>
+
+<br>
+
+No. There's no telemetry and no account. Marquee only talks to your Jellyfin, and to Discord, Seerr
+and webhooks if you add them. The Windows and Android apps ask GitHub once a day whether there's a
+new version. Posters on Seerr requests load from TMDB, as they do in Seerr itself.
+
+</details>
+
+<details>
+<summary><b>Do I need a Jellyfin plugin?</b></summary>
+
+<br>
+
+No. Marquee uses an API key and keeps its own history. Only Broadcast, which puts messages on
+Jellyfin screens, needs a small plugin.
+
+</details>
+
+<details>
+<summary><b>Whose Discord bot is it?</b></summary>
+
+<br>
+
+Yours. You make it once in Discord's Developer Portal (free, about five minutes), and it runs inside
+your own Marquee, so nobody else's service is involved. The **Discord** page walks you through it;
+[docs/discord-bot.md](docs/discord-bot.md) has every click.
+
+</details>
+
+<details>
+<summary><b>Does the computer have to stay on?</b></summary>
+
+<br>
+
+Yes, the one running Marquee. It records plays and runs the bot only while it's on, the same as
+Jellyfin. The Windows app can start with Windows and waits in the tray.
+
+</details>
+
+<details>
+<summary><b>Which media servers does it work with?</b></summary>
+
+<br>
+
+Jellyfin 10.10 or newer, and only Jellyfin. Plex and Emby aren't supported.
+
+</details>
+
+<details>
+<summary><b>Where is my data?</b></summary>
+
+<br>
+
+In one folder on your machine: `%LOCALAPPDATA%\Marquee` on Windows, or the folder you mount at
+`/config` in Docker. It holds one small database, your backups and the logs.
+
+</details>
+
+<details>
+<summary><b>Can I open it away from home?</b></summary>
+
+<br>
+
+Yes. The Windows app sets up Tailscale or a Cloudflare Tunnel for you. See
+[Open Marquee away from home](#guides).
+
+</details>
+
+<details>
+<summary><b>Is it safe?</b></summary>
+
+<br>
+
+Marquee locks out password guessing, never saves your Jellyfin password, and needs no open ports.
+The [security policy](SECURITY.md) lists what it does and how to report a problem privately.
+
+</details>
+
+<details>
+<summary><b>Something isn't working. Where do I get help?</b></summary>
+
+<br>
+
+Open an [issue](https://github.com/DesyncStudios/Marquee/issues/new/choose) and pick Bug report or
+Question. [Contributing](CONTRIBUTING.md) shows where to find your version and the log.
+
+</details>
+
+## 🗺️ Roadmap
+
+What Desync Studios is looking at next. There are no dates and nothing here is promised. Each idea
+has an issue: give it a 👍 to vote, because the count decides what gets built first.
+
+- Invites and accounts: invite links that create Jellyfin users, with expiry and a welcome page
+- "New on the server" posts in Discord when movies and episodes arrive
+- Requests from Discord through Seerr
+- A "leaving soon" report of what nobody watches
+- A year in review for every user
+- The iPhone app
+
+<a id="license"></a>
+## 📄 The license in plain English
+
+Marquee is **source-available**, not open source. Anyone can read the code and use the app for free.
+Desync Studios is the only one who changes it or hands out copies. The legal text is
+[PolyForm Strict 1.0.0](LICENSE); this is what it means for you.
+
+**✅ You can**
+- Install and use Marquee for free at home, for a hobby, or in a school, charity or other
+  noncommercial group
+- Read every line of the code
+- Report bugs and suggest ideas in Issues
+
+**🚫 You can't**
+- Change the code, or build your own version from it
+- Share copies, changed or not. Send people to this page instead
+- Sell Marquee or use it in a business
+- Use the Marquee or Desync Studios names and logos for your own project
+
+> [!NOTE]
+> **What about the Fork button?** GitHub puts it on every public repository and it can't be turned
+> off. A fork is a copy in someone's own account. It can't change this repository, and the license
+> still applies to it, so it can't be changed or shared either. Copies that break the license can be
+> taken down.
+
+Want to use Marquee in a business? Ask Desync Studios by opening a
+[Question](https://github.com/DesyncStudios/Marquee/issues/new/choose).
+
+## 🤝 Who makes Marquee
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/desync/desync_wordmark_white.png">
+    <img src="branding/desync/desync_wordmark_black.png" alt="Desync Studios" width="260">
+  </picture>
+</p>
+
+Marquee is made by Desync Studios and written with AI assistance (Claude). Nothing ships until it has
+run on a real server: every change passes more than 400 automated tests and runs on Desync Studios' own Jellyfin
+first. Found a bug or have an idea? [Open an issue](https://github.com/DesyncStudios/Marquee/issues/new/choose).
+Marquee is developed by Desync Studios only, so pull requests are closed; see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
-## How it works
-
-One Python process runs both **FastAPI** (the API the Marquee app talks to, on
-port `8099`) and the **discord.py** bot, on the same event loop.
-
-- Panels are persistent Discord messages that the bot edits on an interval.
-- History, templates and panels are stored in SQLite under `/config` (or the
-  app's data folder).
-
-**Two Jellyfin URLs matter:**
-
-| Setting | Used for | Example |
-| --- | --- | --- |
-| `JELLYFIN_INTERNAL_URL` | The bot's API calls (LAN/bridge) | `http://jellyfin:8096` |
-| `JELLYFIN_PUBLIC_URL` | Deep links + poster images **inside Discord** | `https://jellyfin.example.com` |
-
-Discord (and your members) load images and follow links from the public
-internet, so posters/links need the **public** URL. Data-only embeds work
-without it. Image URLs never include your API key.
-
----
-
-## Jellyfin on a server or NAS (Docker)
-
-Add Marquee to the machine that runs Jellyfin, once. It reads that machine's
-drives, and the bot is online while it runs. (Jellyfin on a Windows PC? You
-don't need Docker: use [the Windows app](#jellyfin-on-this-pc-the-windows-app).)
-
-```bash
-mkdir marquee && cd marquee
-curl -fsSLO https://raw.githubusercontent.com/DesyncStudios/marquee/main/docker-compose.yml
-docker compose up -d
-```
-
-1. Open the Marquee app on a Windows PC on the same network. It finds this
-   server and sets it up.
-2. Setup finds Jellyfin on its own, then asks for a password and offers the
-   Discord bot.
-
-The compose file has only a port, a data folder and an optional read-only
-media folder; nothing else needs filling in. From then on you use the app;
-nothing on the server needs touching again, except updates.
-
-A web browser at `http://<the server's address>:8099` only shows where to get
-the app.
-
-- Portainer: paste [`portainer-stack.yml`](portainer-stack.yml) into a new stack.
-- Unraid: the template in [`deploy/unraid/marquee.xml`](deploy/unraid/marquee.xml).
-- Synology Container Manager and TrueNAS SCALE: step by step in
-  [docs/docker.md](docs/docker.md), with updating, `PUID`/`PGID` and troubleshooting.
-- The image is `ghcr.io/desyncstudios/marquee` for amd64 and arm64. To build it
-  yourself: `docker build -t marquee .`
-- [docs/setup-api.md](docs/setup-api.md) is the setup and discovery API the
-  Marquee apps use.
-
-Existing stacks that set `DISCORD_TOKEN`, `GUILD_ID` and the `JELLYFIN_*`
-variables keep working unchanged.
-
-### The Discord bot
-Marquee posts with **your own Discord bot**: a free Discord app you make once,
-in about five minutes. It runs inside your Marquee. The Marquee app's
-**Discord** page walks you through it, and
-**[docs/discord-bot.md](docs/discord-bot.md)** has every click, including how
-to set the token in Portainer, Compose, Unraid, Synology or TrueNAS instead.
-
-1. https://discord.com/developers/applications, **New Application**, then
-   **Bot**, **Reset Token**, **Copy**. Leave the privileged intents off.
-2. Paste the token on the Marquee app's Discord page. Marquee checks it with
-   Discord and starts the bot straight away. Or set `DISCORD_TOKEN` in the
-   container: when it's set, it wins.
-3. **Add your bot to your server**, choose the channel and what to post, and
-   press **Finish**.
-4. Optional: your server's ID (Developer Mode, right-click the server,
-   **Copy Server ID**) makes slash commands appear straight away.
-
----
-
-## Using it
-
-1. **Settings tab** → confirm the Jellyfin URLs + API key, hit **Test
-   connection**. Set your storage path(s) (default `/media`).
-2. **Builder tab** → pick a panel type, tweak the template, click tokens to
-   insert live data, watch the preview. **Save** it as a named template.
-3. **Panels tab** → **New panel** → choose type, channel, template, interval →
-   **Save**. Hit **Push now** to post immediately; after that the scheduler keeps
-   it updated.
-
-### Slash commands
-- `/nowplaying`, `/storage` — public ephemeral snapshots.
-- `/marquee_panel` — (admin) create a panel in a channel.
-- `/marquee_refresh` — (admin) force-refresh all panels.
-
-Admin = a user ID in Settings, Discord bot, Admins, or anyone with *Manage
-Server* if that list is empty.
-
----
-
-## Customizing embeds — tokens
-
-Any text field in the builder accepts `{{tokens}}`, resolved live at render
-time. The full palette is in the builder (click to insert); highlights:
-
-- **Server:** `{{server.name}}` `{{server.version}}` `{{server.stream_count}}` `{{server.active_users}}`
-- **Library:** `{{library.movies}}` `{{library.series}}` `{{library.episodes}}`
-- **Storage (total):** `{{storage.free_h}}` `{{storage.total_h}}` `{{storage.percent}}` `{{storage.bar}}`
-- **Storage (per volume):** `{{path.label}}` `{{path.free_h}}` `{{path.bar}}`
-- **Now playing (per stream):** `{{np.display_title}}` `{{np.user}}` `{{np.player}}`
-  `{{np.video}}` `{{np.audio}}` `{{np.container}}` `{{np.bitrate}}` `{{np.quality}}`
-  `{{np.bar}}` `{{np.percent}}` `{{np.position_h}}` `{{np.runtime_h}}` `{{np.remaining_h}}` `{{np.ends_at}}`
-  `{{np.link}}` `{{np.links}}` `{{np.poster}}` `{{np.backdrop}}` `{{np.imdb}}` `{{np.tmdb}}` `{{np.trakt}}` `{{np.youtube}}`
-
-`np.*` tokens only apply inside a now-playing item; `path.*` only inside the
-Storage per-volume line.
-
-### Now-Playing layouts
-The Now-Playing panel has three layouts (Builder → Now Playing → Layout):
-
-- **Rich cards** (default) — a Radarr-style card **per active stream** (backdrop,
-  Links row, poster, progress). The bot posts **one message per stream**, created
-  when a stream starts and removed when it stops.
-- **Fields** — one field per stream in a single message.
-- **Lines** — streams listed in the description of a single message.
-
----
-
-## Configuration reference
-
-| Env var | Default | Notes |
-| --- | --- | --- |
-| `DISCORD_TOKEN` | — | Bot token. Optional: set it in Settings instead. When set, it wins over Settings |
-| `GUILD_ID` | — | Server ID for instant slash-command sync. Same rule as the token |
-| `AUTHORIZED_USER_IDS` | *(empty)* | Admin user IDs; first start only, then Settings |
-| `JELLYFIN_INTERNAL_URL` | `http://jellyfin:8096` | API base for the bot |
-| `JELLYFIN_PUBLIC_URL` | *(empty)* | Public base for links + posters |
-| `JELLYFIN_API_KEY` | — | Jellyfin API key |
-| `STORAGE_PATHS` | `/media` | Comma-separated paths to report |
-| `DEFAULT_INTERVAL` | `30` | Default panel refresh seconds (floor 10) |
-| `WEB_PORT` | `8099` | Dashboard port |
-| `CONFIG_DIR` | `/config` | Where the SQLite DB lives |
-| `TZ` | `UTC` | Footer timestamp timezone |
-| `PUID` / `PGID` | `1000` | Docker: who Marquee runs as; `/config` is made theirs on start |
-
-None are required: a fresh Marquee is set up from the Marquee app. The Jellyfin
-variables only fill in the very first start; after that Settings wins.
-`DISCORD_TOKEN` and `GUILD_ID` are the other way round: when set, they win,
-and Settings shows them as set by the container. Leave them out to manage the
-bot in Settings (the bot restarts live; Marquee doesn't).
-
----
-
-## Jellyfin on this PC (the Windows app)
-
-Install `MarqueeSetup-<version>.exe` (or run `Marquee-Portable.exe`); no Docker
-needed.
-
-- **It runs everything itself.** Marquee and its Discord bot run inside the
-  app. They connect to Jellyfin on this PC (found automatically) or anywhere
-  on the network.
-- **The bot stays online.** Closing the window keeps the app in the tray.
-- **Your other devices can use it.** A switch lets the Marquee app on your
-  phone and other computers on the network reach it too.
-
-**The same app works with a server.** The app's screens are part of the app,
-so it looks the same either way. With Jellyfin on a server or NAS, the app
-asks that server's Marquee for the data, signed in with its own token.
-
-Data goes in `%LOCALAPPDATA%\Marquee`. These are the same files as `/config`
-in Docker, so a backup moves between the two.
-
-Drive health uses Windows' own verdict for each disk; temperatures need the
-app to run as administrator. Build it with `powershell -File desktop\build.ps1`.
-More in [desktop/README.md](desktop/README.md).
-
-## Remote access
-
-Both setups work away from home:
-
-- a **Cloudflare Tunnel** gives Marquee an address on your own domain that
-  opens anywhere;
-- **Tailscale** shares it privately with your own devices.
-
-Use one or both.
-
-- **Jellyfin on this PC:** the app sets them up itself (Settings → Remote
-  access).
-- **Jellyfin on a server or NAS:** point your tunnel or your tailnet at the
-  server's port 8099, like any other service there.
-  - Do the first setup at home: setup only answers on your own network.
-  - Afterwards the app reaches Marquee through the tunnel too, with the
-    password.
-
-Set a password before Marquee can be reached from outside your network (see
-[Security](#security)).
-
-## Local development (Windows/Mac/Linux)
-
-Requires **Python 3.11+** (the Docker image uses 3.12). Outside Docker the
-defaults suit a PC: data in your app-data folder, this machine's drives and
-time zone.
-```bash
-python -m venv .venv && .venv/Scripts/activate   # or source .venv/bin/activate
-pip install -r requirements.txt
-# create a .env with JELLYFIN_INTERNAL_URL (e.g. http://localhost:8096),
-# JELLYFIN_API_KEY and DISCORD_TOKEN
-python -m app.main        # → http://localhost:8099, opened in the Marquee app
-pytest                    # run the unit tests
-```
-
-A plain browser gets the "Marquee opens in its app" page; tools/dev/README.md
-says how to see the console in a browser while developing.
-
----
-
-## Troubleshooting
-
-- **Posters/links don't load in Discord** → `JELLYFIN_PUBLIC_URL` is blank or not
-  reachable from the internet. The *Test connection* result warns when it's unset.
-- **Storage says "Not mounted"** → your media folder isn't mounted into the
-  container at `/media` (check the `source:` of that volume), or `STORAGE_PATHS`
-  points somewhere not mounted. Check `docker exec marquee ls /media`.
-- **Panel won't post** → the bot isn't in that server, or lacks *Send
-  Messages*/*Embed Links* there. The push button and logs show the exact error.
-- **Can't resolve `jellyfin`** → the external network name doesn't match. Check
-  `docker network ls` and adjust the `networks:` block in `docker-compose.yml`.
-- **Slash commands missing** → make sure `GUILD_ID` is set (guild sync is
-  instant; global sync can take up to an hour).
-
-## Security
-
-Set a password in **Settings → Connection → Login & security** before Marquee
-can be reached from outside your network (a Cloudflare tunnel, Tailscale or a
-port forward). With no password set, the dashboard is open to anyone who can
-reach it.
-
-- **Sign-in throttling.** Each address gets 5 wrong passwords in 15 minutes;
-  after that, sign-in from it pauses for 1 minute, doubling with every further
-  wrong password up to an hour. A correct password resets the count. When many
-  addresses fail at once, every attempt is slowed instead, so a distributed
-  guesser can't lock you out. Through a Cloudflare tunnel the real visitor
-  address (`CF-Connecting-IP`) is used; forwarded headers are believed only
-  from your own network.
-- **Lockout alerts.** The first lockout of an address is posted to the drive-alert
-  Discord channel (Settings → Drives), if one is set.
-- **Passwords** must be at least 10 characters and not a common word. A shorter
-  password set before this rule still works, but Settings asks you to change it.
-- **The Marquee apps sign in with a token of their own**, sent as
-  `Authorization: Bearer`. Settings → API keys lists each one as
-  "Device: ...". Remove one there to sign that app out.
-- **Changing or turning off the password** needs a signed-in app (or session)
-  and the current password.
-  - A change signs out every other device, the other apps included. Only the
-    app you changed it from stays signed in.
-  - API keys made for scripts stay.
-- **The session cookie** is HttpOnly, SameSite=Lax, and marked Secure whenever
-  the browser reached Marquee over HTTPS (e.g. through the tunnel). Plain-HTTP
-  LAN access still works.
-- Every response carries `X-Frame-Options: DENY`, `X-Content-Type-Options:
-  nosniff`, `Referrer-Policy: same-origin` and a restrictive `Permissions-Policy`.
-- API keys (Settings → API keys) are for scripts. Send them as `x-api-token`
-  (or `Authorization: Bearer`).
-
-**Found a security problem?** Please report it privately through
-[GitHub's security advisories](https://github.com/DesyncStudios/marquee/security/advisories/new), not in a
-public issue.
-
-
-## Marquee layout and integrations
-
-The dashboard is organized into Home, Libraries, Users, Activity, Statistics, Discord, Broadcast, Settings, and About. Settings now includes a Documentation tab covering the full admin workflow. Libraries has the Jellyfin library view plus a Seerr admin tab.
-
-### Seerr
-Configure Seerr under Settings → Connection → Seerr connection. Marquee uses the Seerr API key via the `X-Api-Key` header and exposes connection diagnostics, request review/approval/decline, and user permission administration under Libraries → Seerr. The connected Seerr account must have the required permissions for each action.
-
-## Live sessions & drive health (v54)
-
-**Live sessions.** Marquee keeps one websocket open to Jellyfin (`/socket`,
-`SessionsStart`). Playback starts, pauses and stops reach the history recorder,
-the Now Playing panels and the Home page within a second or two, instead of on
-the next 20–30 s poll. Home's session cards update in place over server-sent
-events (`/api/live/stream`). The pushed list is checked against `GET /Sessions`
-after connecting and every few minutes; if they ever disagree, or the socket
-drops, Marquee falls back to polling by itself. Toggle and status:
-**Settings → Tasks**. The header pill shows `live` or `polling`.
-
-**Drive & RAID health.** **Settings → Drives** reads the kernel's view of the
-disks from inside the container (no privileges needed): mdadm array state,
-rebuild/resync/check progress with ETA, member drives, and per-drive
-temperatures. Alerts go to a Discord channel you pick, and to any webhook with
-the `storage_alert` event: array degraded / healthy again, rebuild or monthly
-check started / finished (with mismatch count), drive hot / cooled / gone,
-volume nearly full. New panel tokens: `{{health.status}}`, `{{health.summary}}`,
-`{{health.arrays}}`, `{{health.temps}}`, `{{health.max_temp}}`.
-
-Drive temperatures need the host's `drivetemp` module:
-```bash
-sudo modprobe drivetemp
-echo drivetemp | sudo tee /etc/modules-load.d/drivetemp.conf
-```
-
-### Notes for this version
-- **No hard refresh needed after deploys any more.** `index.html` always
-  revalidates; versioned assets (`?v=N`) are cached long-term, so bumping `N`
-  is what ships new CSS/JS.
-- **Panels no longer need Read Message History.** Messages are edited and
-  deleted by id. Without that permission the old code posted a new message on
-  every refresh.
-- **Jellyfin restarts are handled quietly.** After a failed connection,
-  Jellyfin calls fail fast for 15 s instead of each retrying (dashboard pages
-  used to hang 1.5–10 s), and Now Playing cards are left alone instead of being
-  wiped and re-posted.
-- Statistics and scheduled (cron) webhooks use the timezone from Settings, not UTC.
-
-## Help, bugs and ideas
-
-- **Guides:** [Docker installs](docs/docker.md), [the Discord bot](docs/discord-bot.md),
-  [the setup and app API](docs/setup-api.md).
-- **Bugs and ideas:** [Issues](https://github.com/DesyncStudios/marquee/issues).
-- **New versions:** [Releases](https://github.com/DesyncStudios/marquee/releases).
-
-## License
-
-Made by Desync Studios. © 2026 Desync Studios. Marquee is free to use and
-source-available under the [PolyForm Strict License 1.0.0](LICENSE): you may
-use it for any noncommercial purpose (personal use included), but not change
-or redistribute it.
-The parts made by others, and their licences, are listed in
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+<p align="center">
+  © 2026 Desync Studios · License: <a href="LICENSE">PolyForm Strict 1.0.0</a>. Free to read and run for any
+  noncommercial use. Changes and copies aren't allowed.<br>
+  Marquee is an independent project. It isn't affiliated with or endorsed by the Jellyfin project or
+  Discord.
+</p>

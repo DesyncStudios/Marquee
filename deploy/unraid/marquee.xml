@@ -3,14 +3,14 @@
 <Container version="2">
   <Name>Marquee</Name>
   <Repository>ghcr.io/desyncstudios/marquee:latest</Repository>
-  <Registry>https://github.com/DesyncStudios/marquee/pkgs/container/marquee</Registry>
+  <Registry>https://github.com/DesyncStudios/Marquee/pkgs/container/marquee</Registry>
   <Network>bridge</Network>
   <MyIP/>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/DesyncStudios/marquee/issues</Support>
-  <Project>https://github.com/DesyncStudios/marquee</Project>
-  <ReadMe>https://github.com/DesyncStudios/marquee/blob/main/docs/docker.md</ReadMe>
+  <Support>https://github.com/DesyncStudios/Marquee/issues</Support>
+  <Project>https://github.com/DesyncStudios/Marquee</Project>
+  <ReadMe>https://github.com/DesyncStudios/Marquee/blob/main/docs/docker.md</ReadMe>
   <Overview>A live admin console and Discord bot for your Jellyfin server: who is watching, play history and statistics, drive health, and now-playing cards in Discord.&#xD;
 &#xD;
 Install it on the server that runs Jellyfin, then open the Marquee app on a Windows PC on the same network: it finds this server and sets it up. Setup finds Jellyfin on its own, then asks for a password and offers the Discord bot. Nothing else needs filling in here. The WebUI link shows where to get the app.&#xD;
@@ -18,8 +18,8 @@ Install it on the server that runs Jellyfin, then open the Marquee app on a Wind
 Made by Desync Studios. Free to use; source-available under the PolyForm Strict License 1.0.0.</Overview>
   <Category>MediaServer:Video Tools: Status:Stable</Category>
   <WebUI>http://[IP]:[PORT:8099]/</WebUI>
-  <TemplateURL>https://raw.githubusercontent.com/DesyncStudios/marquee/main/deploy/unraid/marquee.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/DesyncStudios/marquee/main/branding/png/icon-512.png</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/DesyncStudios/Marquee/main/deploy/unraid/marquee.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/DesyncStudios/Marquee/main/branding/png/icon-512.png</Icon>
   <ExtraParams>--add-host=host.docker.internal:host-gateway</ExtraParams>
   <PostArgs/>
   <CPUset/>

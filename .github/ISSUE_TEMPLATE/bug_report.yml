@@ -1,0 +1,66 @@
+name: 🐞 Bug report
+description: Something in Marquee isn't working the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. The more of this you fill in, the faster it gets fixed.
+        Found a security problem? Please don't post it here: [report it privately](https://github.com/DesyncStudios/Marquee/security/advisories/new).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: "What you did, and what Marquee did. A screenshot helps a lot: paste it straight in."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: What should have happened instead.
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How do you run Marquee?
+      options:
+        - Windows app (Marquee on this PC)
+        - Docker (on a NAS or server), with the Windows app
+        - Docker (on a NAS or server), with the Android app
+        - Android app
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: marquee-version
+    attributes:
+      label: Marquee version
+      description: Help → About in the console, or the release you installed.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: jellyfin-version
+    attributes:
+      label: Jellyfin version
+      description: Jellyfin's Dashboard shows it at the bottom of the page.
+      placeholder: "10.11.0"
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Optional. Where to find it is in [CONTRIBUTING](https://github.com/DesyncStudios/Marquee/blob/main/CONTRIBUTING.md#-what-a-good-bug-report-has). Paste only the part around the problem.
+      render: shell
+  - type: checkboxes
+    id: before-you-send
+    attributes:
+      label: Before you send
+      options:
+        - label: I'm on the latest release of Marquee
+          required: true
+        - label: I searched open and closed issues first
+          required: true
+        - label: I removed tokens, passwords, API keys and addresses
+          required: true

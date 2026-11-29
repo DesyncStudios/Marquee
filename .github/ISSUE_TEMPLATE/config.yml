@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 🔒 Report a security problem
+    url: https://github.com/DesyncStudios/Marquee/security/advisories/new
+    about: Please don't post it in public. Report it privately in the Security tab.
+  - name: 📖 Read the FAQ and guides
+    url: https://github.com/DesyncStudios/Marquee#faq
+    about: Most setup questions are answered in the README.

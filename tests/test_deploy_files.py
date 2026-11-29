@@ -88,7 +88,7 @@ def test_unraid_template():
     assert root.tag == "Container" and root.get("version") == "2"
     assert root.findtext("Repository") == "ghcr.io/desyncstudios/marquee:latest"
     for tag in ("Registry", "Support", "Project", "ReadMe", "TemplateURL", "Icon"):
-        assert "DesyncStudios/marquee" in root.findtext(tag), tag
+        assert "DesyncStudios/Marquee" in root.findtext(tag), tag
     assert "owner" not in (ROOT / "deploy/unraid/marquee.xml").read_text(encoding="utf-8")
     assert root.findtext("WebUI") == "http://[IP]:[PORT:8099]/"
     assert "host.docker.internal:host-gateway" in root.findtext("ExtraParams")
@@ -149,13 +149,59 @@ def test_workflow_builds_both_arches_and_publishes_to_ghcr():
     assert "licenses=LicenseRef-PolyForm-Strict-1.0.0" in labels and "vendor=Desync Studios" in labels
 
 
+PUBLIC_DOCS = ("README.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md", "THIRD-PARTY-NOTICES.md",
+               "docs/docker.md", "docs/setup-api.md", "docs/discord-bot.md", "docs/reference.md")
+
+
 @needs_repo
 def test_nothing_calls_marquee_open_source():
-    for name in ("README.md", "docs/docker.md", "docs/setup-api.md", "docs/discord-bot.md", "deploy/unraid/marquee.xml",
-                 "THIRD-PARTY-NOTICES.md",
-                 "docker-compose.yml", "portainer-stack.yml", ".github/workflows/docker.yml", "Dockerfile"):
-        text = (ROOT / name).read_text(encoding="utf-8").lower()
+    for name in PUBLIC_DOCS + ("deploy/unraid/marquee.xml", "docker-compose.yml", "portainer-stack.yml",
+                               ".github/workflows/docker.yml", "Dockerfile"):
+        # Saying what it isn't is fine ("source-available, not open source"); calling it that isn't.
+        text = (ROOT / name).read_text(encoding="utf-8").lower().replace("not open source", "")
         assert "open source" not in text and "open-source" not in text, name
+
+
+@needs_repo
+def test_public_docs_have_no_placeholders_and_working_links():
+    """The GitHub pages people read: no leftover placeholders, no promises 1.0.0 dropped, and every
+    local link points at a file in the repo (the README's pictures under docs/img are made apart)."""
+    for name in PUBLIC_DOCS:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        for placeholder in ("[studio contact]", "[owner]", "[N]", "[date]", "ghcr.io/owner", "github.com/owner"):
+            assert placeholder not in text, (name, placeholder)
+        assert not PRIVATE.search(text), (name, PRIVATE.search(text))
+        links = re.findall(r'(?:\]\(|src="|href="|srcset=")([^)"#\s]+)', text)
+        for link in links:
+            if "://" in link or link.startswith(("mailto:", "#")):
+                continue
+            target = (ROOT / name).parent / link
+            if not target.exists():
+                assert link.startswith(("docs/img/", "img/")), (name, link)
+    readme = (ROOT / "README.md").read_text(encoding="utf-8").lower()
+    for dropped in ("any browser", "add to home screen", "shared marquee bot", "your-server:8099"):
+        assert dropped not in readme, dropped
+    assert "ghcr.io/desyncstudios/marquee:latest" in readme and "docs/discord-bot.md" in readme
+    assert "docs/reference.md" in readme
+
+
+@needs_repo
+def test_issue_forms():
+    forms = ROOT / ".github/ISSUE_TEMPLATE"
+    config = yaml.safe_load((forms / "config.yml").read_text(encoding="utf-8"))
+    assert config["blank_issues_enabled"] is False
+    assert any("security/advisories/new" in c["url"] for c in config["contact_links"])
+    names = {}
+    for f in sorted(forms.glob("*.yml")):
+        if f.name == "config.yml":
+            continue
+        form = yaml.safe_load(f.read_text(encoding="utf-8"))
+        assert form["name"] and form["description"] and form["body"], f.name
+        ids = [b["id"] for b in form["body"] if b["type"] != "markdown"]
+        assert len(ids) == len(set(ids)), f.name
+        names[f.name] = {b["id"] for b in form["body"] if (b.get("validations") or {}).get("required")}
+    assert set(names) == {"bug_report.yml", "feature_idea.yml", "question.yml"}
+    assert names["bug_report.yml"] == {"what-happened", "setup", "marquee-version", "jellyfin-version"}
 
 
 @needs_repo

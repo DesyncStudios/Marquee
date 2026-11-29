@@ -1,0 +1,37 @@
+name: 💡 Feature idea
+description: Suggest something new, or a way to make Marquee better.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Start with the problem, then the idea: "I want to know before a drive fills up" helps more than "add a button".
+        Someone may have had the same idea already. Search first, and if it's there, give its first post a 👍: the count decides what gets built first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would it solve?
+      description: What you're trying to do, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How you'd like Marquee to help. A sketch or a screenshot is welcome.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where would it show?
+      options:
+        - The console (Windows or Android app)
+        - Discord
+        - Android widgets
+        - Somewhere else
+  - type: checkboxes
+    id: before-you-send
+    attributes:
+      label: Before you send
+      options:
+        - label: I searched open and closed issues first
+          required: true

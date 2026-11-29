@@ -1,0 +1,38 @@
+name: ❓ Question
+description: Not sure how to do something? Ask here.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Most setup questions are answered in the [README's FAQ](https://github.com/DesyncStudios/Marquee#faq), the [Docker guide](https://github.com/DesyncStudios/Marquee/blob/main/docs/docker.md) and the [Discord bot guide](https://github.com/DesyncStudios/Marquee/blob/main/docs/discord-bot.md).
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you're trying to do, and what you've tried so far.
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How do you run Marquee?
+      options:
+        - Windows app (Marquee on this PC)
+        - Docker (on a NAS or server), with the Windows app
+        - Docker (on a NAS or server), with the Android app
+        - Android app
+        - I haven't installed it yet
+  - type: input
+    id: marquee-version
+    attributes:
+      label: Marquee version
+      description: Optional. Help → About in the console.
+      placeholder: "1.0.0"
+  - type: checkboxes
+    id: before-you-send
+    attributes:
+      label: Before you send
+      options:
+        - label: I removed tokens, passwords, API keys and addresses
+          required: true

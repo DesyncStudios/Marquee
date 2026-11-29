@@ -218,4 +218,4 @@ opens in the Marquee app for Windows or Android, not in a web browser.
 
 Made by Desync Studios. © 2026 Desync Studios. Marquee is free to use and
 source-available under the [PolyForm Strict License 1.0.0](../LICENSE).
-Bug reports and ideas go to the repo's [Issues](https://github.com/DesyncStudios/marquee/issues).
+Bug reports and ideas go to the repo's [Issues](https://github.com/DesyncStudios/Marquee/issues).

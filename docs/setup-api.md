@@ -638,7 +638,7 @@ Cheap (no call to Discord), so it's safe to ask every 3 seconds while waiting fo
            {"key": "server_health", "on": true, "last_posted": "2026-11-29 10:02:00", "last_error": "", "design": 7},
            {"key": "storage", "on": false, "last_posted": null, "last_error": "", "design": null}],
  "setup_done": true, "notice": "",
- "guide_url": "https://github.com/DesyncStudios/marquee/blob/main/docs/discord-bot.md",
+ "guide_url": "https://github.com/DesyncStudios/Marquee/blob/main/docs/discord-bot.md",
  "available": true, "reason": "", "mode": "own"}
 ```
 
