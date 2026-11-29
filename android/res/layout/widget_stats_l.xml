@@ -1,0 +1,32 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg" android:clipToOutline="true">
+    <LinearLayout android:id="@+id/w_stats" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/logo_tile" android:importantForAccessibility="no"/>
+            <TextView android:id="@+id/w_server" style="@style/W.Title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:text="@string/app_name"/>
+            <ImageView android:id="@+id/w_live" android:layout_width="7dp" android:layout_height="7dp" android:src="@drawable/dot_idle" android:importantForAccessibility="no"/>
+        </LinearLayout>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="0dp" android:paddingEnd="4dp">
+            <ImageView android:id="@+id/w_streams" android:layout_width="wrap_content" android:layout_height="34dp" android:adjustViewBounds="true" android:scaleType="fitStart" android:importantForAccessibility="no"/>
+            <TextView android:id="@+id/w_streams_label" style="@style/W.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="watching"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="4dp">
+            <ImageView android:id="@+id/w_mbps" android:layout_width="wrap_content" android:layout_height="34dp" android:adjustViewBounds="true" android:scaleType="fitStart" android:importantForAccessibility="no"/>
+            <TextView android:id="@+id/w_mbps_label" style="@style/W.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Mb/s"/>
+        </LinearLayout>
+        </LinearLayout>
+        <ImageView android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="12dp" android:layout_marginBottom="12dp" android:background="@drawable/w_line" android:importantForAccessibility="no"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="0dp" android:paddingEnd="4dp">
+            <ImageView android:id="@+id/w_plays" android:layout_width="wrap_content" android:layout_height="34dp" android:adjustViewBounds="true" android:scaleType="fitStart" android:importantForAccessibility="no"/>
+            <TextView android:id="@+id/w_plays_label" style="@style/W.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="plays · 30 d"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="4dp">
+            <ImageView android:id="@+id/w_drives" android:layout_width="wrap_content" android:layout_height="34dp" android:adjustViewBounds="true" android:scaleType="fitStart" android:importantForAccessibility="no"/>
+            <TextView android:id="@+id/w_drives_label" style="@style/W.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="drives"/>
+        </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:id="@+id/w_status" style="@style/W.Status" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="14dp" android:visibility="gone"/>
+</FrameLayout>

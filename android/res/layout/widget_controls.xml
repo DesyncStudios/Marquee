@@ -1,0 +1,21 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg" android:clipToOutline="true" android:orientation="horizontal" android:gravity="center_vertical" android:padding="6dp">
+        <LinearLayout android:id="@+id/b_scan" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:background="@drawable/w_press" android:contentDescription="Scan">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/i_scan" android:tint="@color/ink" android:importantForAccessibility="no"/>
+            <TextView style="@style/W.Ctl" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="@color/ink" android:text="Scan" android:importantForAccessibility="no"/>
+        </LinearLayout>
+        <ImageView android:layout_width="1dp" android:layout_height="28dp" android:layout_gravity="center_vertical" android:background="@drawable/w_line" android:importantForAccessibility="no"/>
+        <LinearLayout android:id="@+id/b_backup" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:background="@drawable/w_press" android:contentDescription="Back up">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/i_backup" android:tint="@color/ink" android:importantForAccessibility="no"/>
+            <TextView style="@style/W.Ctl" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="@color/ink" android:text="Back up" android:importantForAccessibility="no"/>
+        </LinearLayout>
+        <ImageView android:layout_width="1dp" android:layout_height="28dp" android:layout_gravity="center_vertical" android:background="@drawable/w_line" android:importantForAccessibility="no"/>
+        <LinearLayout android:id="@+id/b_restart" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:background="@drawable/w_press" android:contentDescription="Restart">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/i_restart" android:tint="@color/crit" android:importantForAccessibility="no"/>
+            <TextView style="@style/W.Ctl" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="@color/crit" android:text="Restart" android:importantForAccessibility="no"/>
+        </LinearLayout>
+        <ImageView android:layout_width="1dp" android:layout_height="28dp" android:layout_gravity="center_vertical" android:background="@drawable/w_line" android:importantForAccessibility="no"/>
+        <LinearLayout android:id="@+id/b_refresh" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:background="@drawable/w_press" android:contentDescription="Refresh">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/i_refresh" android:tint="@color/ink" android:importantForAccessibility="no"/>
+            <TextView style="@style/W.Ctl" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="@color/ink" android:text="Refresh" android:importantForAccessibility="no"/>
+        </LinearLayout>
+</LinearLayout>

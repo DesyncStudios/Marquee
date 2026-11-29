@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en" data-theme="graphite">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Marquee opens in its app</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=78" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png?v=78" />
+  <meta name="theme-color" content="#0B0C0F" />
+  <!-- Fonts and colour tokens come from Marquee itself (mix.css); no font hosts. -->
+  <link rel="stylesheet" href="/static/mix.css?v=78" />
+  <style>
+    /* Shown to a normal browser: the console opens only in the Marquee apps. */
+    html, body { margin: 0; min-height: 100%; background: var(--ground); color: var(--ink); }
+    body { font: 400 15px/22px var(--font-ui); -webkit-font-smoothing: antialiased;
+      background: radial-gradient(1100px 520px at 70% -10%, var(--surface-raised), transparent 70%), var(--ground); }
+    .ga { min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; max-width: 1120px; margin: 0 auto; padding: 28px 40px 24px; box-sizing: border-box; }
+    .ga-top img { display: block; height: 36px; width: auto; }
+    .ga-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 64px; align-items: center; padding: 48px 0; }
+    .ga-eyebrow { min-height: 16px; margin: 0 0 14px; font: 500 12px/16px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-subtle); }
+    .ga-eyebrow span { color: var(--ink-muted); }
+    .ga h1 { margin: 0; font: 600 48px/1.04 var(--font-ui); letter-spacing: -.035em; text-wrap: balance; }
+    .ga-lead { margin: 16px 0 0; max-width: 520px; font-size: 17px; line-height: 26px; color: var(--ink-muted); }
+    .ga-lead b { color: var(--ink); font-weight: 600; }
+    .ga-dl { display: inline-flex; align-items: center; gap: 10px; margin-top: 28px; height: 46px; padding: 0 22px; border-radius: 12px;
+      background: var(--accent); color: var(--on-accent); font: 600 15px var(--font-ui); text-decoration: none; }
+    .ga-dl:hover { background: var(--accent-hover); text-decoration: none; }
+    .ga-dl svg { width: 18px; height: 18px; }
+    .ga-dl[hidden] { display: none; }
+    .ga-addr { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 28px; font-size: 14px; color: var(--ink-muted); }
+    .ga-addr-l { flex-basis: 100%; }
+    .ga-addr code { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 500 13px var(--font-mono); }
+    .ga-copy { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--control); background: none; color: var(--ink); font: 500 13px var(--font-ui); cursor: pointer; }
+    .ga-copy:hover { background: var(--surface-raised); }
+    .ga-copy[hidden] { display: none; }
+    .ga-steps { margin: 0; padding: 8px; list-style: none; border-radius: 18px; border: 1px solid var(--line);
+      background: linear-gradient(180deg, var(--surface-raised), var(--surface)); box-shadow: var(--shadow-overlay); }
+    .ga-steps li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; padding: 16px 16px 16px 14px; }
+    .ga-steps li + li { border-top: 1px solid var(--line); }
+    .ga-n { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--surface-active); font: 600 14px var(--font-mono); color: var(--ink); }
+    .ga-steps b { display: block; font: 600 15px/22px var(--font-ui); }
+    .ga-steps p { margin: 2px 0 0; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+    .ga-android { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; margin-top: 14px; padding: 14px 16px 14px 22px; border-radius: 14px; border: 1px solid var(--line); }
+    .ga-android svg { width: 22px; height: 22px; margin: 2px 0 0 7px; color: var(--ink-muted); }
+    .ga-android p { margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+    .ga-android b { color: var(--ink); font-weight: 600; }
+    .ga-foot a { color: inherit; text-underline-offset: 3px; }
+    .ga-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 18px; color: var(--ink-subtle); }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    @media (max-width: 900px) {
+      .ga { padding: 20px 20px 20px; }
+      .ga-main { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 32px 0; align-items: start; }
+      .ga h1 { font-size: 34px; }
+      .ga-lead { font-size: 16px; line-height: 24px; }
+      .ga-top img { height: 30px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ga">
+    <header class="ga-top"><img src="/static/img/marquee-lockup.svg?v=78" alt="Marquee" width="146" height="36" /></header>
+
+    <main class="ga-main">
+      <section>
+        <p class="ga-eyebrow" id="ga-server" aria-live="polite"></p>
+        <h1>Marquee opens in its app</h1>
+        <p class="ga-lead">Marquee is a live admin console and Discord bot for your Jellyfin server. <b>This server runs it</b>; you open it from the Marquee app on your PC.</p>
+        <a class="ga-dl" id="ga-dl" href="#" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download Marquee for Windows</a>
+        <div class="ga-addr"><span class="ga-addr-l">If the app doesn't find this server, enter this address in it:</span><code id="ga-host"></code><button class="ga-copy" id="ga-copy" type="button" hidden>Copy</button></div>
+      </section>
+
+      <section aria-label="How to open Marquee">
+        <ol class="ga-steps">
+          <li><span class="ga-n">1</span><div><b>Install Marquee for Windows</b><p>On a PC on the same network as this server.</p></div></li>
+          <li><span class="ga-n">2</span><div><b>Open it</b><p>It finds this server on the network by itself.</p></div></li>
+          <li><span class="ga-n">3</span><div><b id="ga-last">Set up or sign in once</b><p id="ga-last-sub">The first time, the app walks you through it. After that it opens straight to the console.</p></div></li>
+        </ol>
+        <div class="ga-android"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><p><b>On Android,</b> the Marquee app for Android connects to this server too.</p></div>
+      </section>
+    </main>
+
+    <footer class="ga-foot"><span>Made by Desync Studios</span><span><a href="https://github.com/DesyncStudios/marquee/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Source available under PolyForm Strict 1.0.0</a> · <a href="https://github.com/DesyncStudios/marquee" target="_blank" rel="noopener noreferrer">GitHub</a></span></footer>
+  </div>
+
+  <script>
+    // Where Marquee for Windows is downloaded from: the latest release on GitHub.
+    // Empty hides the button, and the steps say it all.
+    const DOWNLOAD_URL = "https://github.com/DesyncStudios/marquee/releases/latest";
+
+    (function () {
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      if (DOWNLOAD_URL) { $("ga-dl").href = DOWNLOAD_URL; $("ga-dl").hidden = false; }
+
+      // The address this browser used, for typing into the app if it doesn't find the server.
+      $("ga-host").textContent = location.host;
+      if (navigator.clipboard && window.isSecureContext) {
+        const copy = $("ga-copy");
+        copy.hidden = false;
+        copy.addEventListener("click", () => {
+          navigator.clipboard.writeText(location.host).then(() => {
+            copy.textContent = "Copied";
+            setTimeout(() => { copy.textContent = "Copy"; }, 1600);
+          }).catch(() => {});
+        });
+      }
+
+      // The server's own name and version, and whether it still needs setting up.
+      // Optional: without it the page reads the same, just without the name.
+      fetch("/api/identity", { headers: { Accept: "application/json" }, cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!d || d.app !== "marquee") return;
+          const line = $("ga-server");
+          line.textContent = "";
+          if (d.name && d.name !== "Marquee") {
+            const name = document.createElement("span");
+            name.textContent = d.name;
+            line.append(name, " · ");
+          }
+          line.append("Marquee" + (d.version ? " " + d.version : ""));
+          if (d.setup_needed) {
+            $("ga-last").textContent = "Set this server up";
+            $("ga-last-sub").textContent = "This server is new: the app walks you through connecting Jellyfin and choosing a password.";
+          } else if (d.password) {
+            $("ga-last").textContent = "Sign in once";
+            $("ga-last-sub").textContent = "Enter this server's password the first time. After that the app opens straight to the console.";
+          } else {
+            $("ga-last").textContent = "You're in";
+            $("ga-last-sub").textContent = "The app opens straight to the console.";
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>

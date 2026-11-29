@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Marquee — The One Stop for Admins</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=78" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png?v=78" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/img/favicon-16.png?v=78" />
+  <meta name="theme-color" content="#0B0C0F" />
+  <script>(function(){var ok=["graphite","daylight","carbon","aurora","nebula","emerald","sunset","crimson","mono"],t="graphite";try{t=localStorage.getItem("marquee_theme")||"graphite";if(!localStorage.getItem("marquee_mix")){if(t==="carbon")t="graphite";localStorage.setItem("marquee_theme",t);localStorage.setItem("marquee_mix","1");}}catch(e){}if(ok.indexOf(t)<0)t="graphite";document.documentElement.setAttribute("data-theme",t);})();</script>
+  <!-- Every font is served by Marquee itself (Geist, in mix.css): the console
+       makes no calls to font hosts. -->
+  <link rel="stylesheet" href="/static/styles.css?v=78" />
+  <link rel="stylesheet" href="/static/mix.css?v=78" />
+  <link rel="stylesheet" href="/static/mix-app.css?v=78" />
+  <link rel="stylesheet" href="/static/mix-pages.css?v=78" />
+</head>
+<body data-type="now_playing" data-np-layout="cards">
+  <div class="app">
+    <aside class="sidebar">
+      <div class="side-brand"><span class="mq-brand-mark" id="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="9.5" y="14" width="7.8" height="36" rx="3.9"/><rect x="18.8" y="27" width="7.8" height="23" rx="3.9"/><rect class="now" x="28.1" y="40" width="7.8" height="10" rx="3.9"/><rect x="37.4" y="27" width="7.8" height="23" rx="3.9"/><rect x="46.7" y="14" width="7.8" height="36" rx="3.9"/></svg></span><span class="brand-name">Marquee</span></div>
+      <nav class="side-nav" aria-label="Main">
+        <button class="side-item active" data-view="dashboard"><span class="ic-slot" data-icon="home"></span> Home</button>
+        <button class="side-item" data-view="activity"><span class="ic-slot" data-icon="activity"></span> Activity</button>
+        <button class="side-item" data-view="libraries"><span class="ic-slot" data-icon="film"></span> Libraries</button>
+        <button class="side-item" data-view="users"><span class="ic-slot" data-icon="users"></span> Users</button>
+        <button class="side-item" data-view="statistics"><span class="ic-slot" data-icon="chart"></span> Statistics</button>
+        <button class="side-item seerr-nav" data-view="seerr"><span class="seerr-emblem" aria-hidden="true"></span><span>Seerr</span></button>
+        <div class="side-sep">Server</div>
+        <button class="side-item" data-view="server"><span class="ic-slot" data-icon="server"></span> Live server <span class="mq-live" id="nav-live" aria-hidden="true"></span></button>
+        <button class="side-item" data-view="discord"><span class="ic-slot" data-icon="message"></span> Discord</button>
+        <button class="side-item" data-view="broadcast"><span class="ic-slot" data-icon="megaphone"></span> Broadcast</button>
+        <button class="side-item" data-view="settings"><span class="ic-slot" data-icon="settings"></span> Settings</button>
+        <button class="side-item" data-view="documentation"><span class="ic-slot" data-icon="help"></span> Help and about</button>
+        <button class="side-item side-hidden" data-view="about"><span class="ic-slot" data-icon="star"></span> About</button>
+      </nav>
+      <button class="rail-server" id="rail-server" type="button" title="Open Live server">
+        <b><i class="dot" id="rs-dot"></i><span id="rs-name">Marquee</span></b>
+        <small id="rs-jf">Connecting to Jellyfin…</small>
+        <small id="rs-bot">Discord bot</small>
+      </button>
+      <div class="side-foot">
+        <span id="pill-jf" class="pill">● jellyfin</span>
+        <span id="pill-live" class="pill" title="Live sessions: websocket push from Jellyfin, or polling fallback">● live</span>
+        <span id="pill-disks" class="pill" title="Drive &amp; RAID health">● disks</span>
+        <span id="pill-seerr" class="pill">● seerr</span>
+        <span id="pill-bot" class="pill">● bot</span>
+        <div class="side-tag">The One Stop for Admins</div>
+      </div>
+    </aside>
+    <div class="nav-backdrop" id="nav-backdrop"></div>
+    <main class="content">
+      <div class="mobile-bar">
+        <button class="hamburger" id="nav-toggle" aria-label="Menu"><span></span><span></span><span></span></button>
+        <span class="mq-brand-mark mb-mark" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="9.5" y="14" width="7.8" height="36" rx="3.9"/><rect x="18.8" y="27" width="7.8" height="23" rx="3.9"/><rect class="now" x="28.1" y="40" width="7.8" height="10" rx="3.9"/><rect x="37.4" y="27" width="7.8" height="23" rx="3.9"/><rect x="46.7" y="14" width="7.8" height="36" rx="3.9"/></svg></span><span class="brand-name">Marquee</span>
+      </div>
+      <header class="topbar" id="topbar">
+        <button class="tb-back hidden" id="tb-back" type="button"><span class="ic-slot" data-icon="back"></span>Back</button>
+        <div class="tb-search" id="tb-search" role="search">
+          <span class="ic-slot" data-icon="search"></span>
+          <input id="tb-q" type="search" placeholder="Search titles, people and pages" aria-label="Search titles, people and pages" autocomplete="off" spellcheck="false" />
+          <kbd>Ctrl K</kbd>
+          <div class="tb-results hidden" id="tb-results" role="listbox" aria-label="Search results"></div>
+        </div>
+        <span class="tb-sp"></span>
+        <button class="tb-streams" id="tb-streams" type="button" aria-haspopup="dialog"><span class="tb-stack" id="tb-stack"></span><span class="tb-live" id="tb-live"></span><span id="tb-streams-text">Nobody watching</span></button>
+        <button class="tb-ib" id="tb-alerts" type="button" aria-label="Alerts" aria-haspopup="dialog"><span class="ic-slot" data-icon="bell"></span><i class="tb-badge hidden" id="tb-badge"></i></button>
+      </header>
+      <div id="discord-subtabs" class="subtabs hidden">
+        <button type="button" class="dz-back hidden" id="dz-back"><span class="ic-slot" data-icon="back"></span>Discord</button>
+        <button class="subtab" data-btype="now_playing">Now Playing</button>
+        <button class="subtab" data-btype="server_status">Server</button>
+        <button class="subtab" data-btype="announcement">Announce</button>
+        <button class="subtab" data-sub="panels">Panels</button>
+        <button class="subtab" data-sub="webhooks">Webhooks</button>
+      </div>
+    <!-- ===================== DISCORD (the simple page, shared bot) ===================== -->
+    <section id="view-discord" class="view"><div id="discord-simple"></div></section>
+
+    <!-- ============================ HOME ============================ -->
+    <section id="view-dashboard" class="view active">
+      <div id="dash-content"></div>
+    </section>
+
+    <!-- ============================ LIVE SERVER ============================ -->
+    <section id="view-server" class="view"><div id="server-content"></div></section>
+
+    <!-- ============================ LIBRARIES ============================ -->
+    <section id="view-libraries" class="view">
+      <div class="row between"><h2>Libraries</h2></div>
+      <div id="lib-content"></div>
+    </section>
+
+    <!-- ============================ SEERR ============================ -->
+    <section id="view-seerr" class="view">
+      <div class="seerr-page-head"><div class="seerr-title"><span class="seerr-emblem seerr-emblem-lg" aria-hidden="true"></span><div><div class="eyebrow">REQUEST CONTROL PLANE</div><h2>Seerr</h2><p class="muted">Requests, users, permissions, and service health.</p></div></div><button id="btn-seerr-refresh" class="btn">↻ Refresh</button></div>
+      <p class="muted">Request management, users, permissions, and Seerr connection administration.</p>
+      <div id="seerr-content"></div>
+    </section>
+
+    <!-- ============================ USERS ============================ -->
+    <section id="view-users" class="view">
+      <div class="row between"><h2>Users</h2>
+        <div class="row" style="margin:0">
+          <input id="users-q" placeholder="Search users…" style="width:200px" />
+          <select id="users-days" class="days-sel"><option value="7">7d</option><option value="30" selected>30d</option><option value="90">90d</option><option value="3650">All</option></select>
+        </div>
+      </div>
+      <div id="users-content"></div>
+    </section>
+
+    <!-- ============================ ACTIVITY ============================ -->
+    <section id="view-activity" class="view">
+      <div class="pg-head">
+        <div><h2>Activity</h2><p class="muted" id="act-sub">Every play Marquee has recorded, newest first.</p></div>
+        <div class="seg" id="act-mode"><button type="button" class="seg-b on" data-mode="table">List</button><button type="button" class="seg-b" data-mode="timeline">Timeline</button></div>
+      </div>
+      <div class="act-filters">
+        <div class="act-chips" id="act-chips" role="group" aria-label="Type">
+          <button type="button" class="fchip on" data-type="">All</button><button type="button" class="fchip" data-type="Movie">Movies</button><button type="button" class="fchip" data-type="Episode">Episodes</button><button type="button" class="fchip" data-type="Audio">Music</button>
+        </div>
+        <span class="tb-sp"></span>
+        <input id="act-q" type="search" placeholder="Filter by title or person" aria-label="Filter by title or person" />
+        <select id="act-type" class="days-sel" hidden aria-hidden="true"><option value="">All types</option><option value="Movie">Movies</option><option value="Episode">Episodes</option><option value="Audio">Audio</option></select>
+        <label class="act-show"><span>Show</span><select id="act-limit" class="days-sel"><option>10</option><option selected>25</option><option>50</option><option>100</option></select></label>
+      </div>
+      <div id="act-content"></div>
+      <div class="row between" id="act-pager"></div>
+    </section>
+
+    <!-- ============================ STATISTICS ============================ -->
+    <section id="view-statistics" class="view">
+      <div class="row between"><h2>Statistics</h2>
+        <select id="stat-days" class="days-sel"><option value="14">14d</option><option value="20" selected>20d</option><option value="30">30d</option><option value="90">90d</option><option value="365">1y</option><option value="0">All time</option></select>
+      </div>
+      <div id="stat-content"></div>
+    </section>
+
+    <!-- ============================ DETAIL (drill-in) ============================ -->
+    <section id="view-detail" class="view"><div id="detail-content"></div></section>
+
+    <!-- ============================ BUILDER ============================ -->
+    <section id="view-builder" class="view">
+      <div class="builder-bar">
+        <div class="bb-left">
+          <span class="bicon" id="builder-icon"></span>
+          <div>
+            <h2 id="builder-title">Now Playing</h2>
+            <div class="bsub" id="builder-sub">One rich card per active stream</div>
+          </div>
+        </div>
+        <div class="bb-right">
+          <select id="template-select" title="Load a saved template"></select>
+          <input id="template-name" placeholder="Template name" />
+          <button id="btn-new" class="btn">＋ New</button>
+          <button id="btn-reset" class="btn">↺ Reset</button>
+          <button id="btn-save" class="btn primary">Save</button>
+          <button id="btn-delete" class="btn danger">Delete</button>
+        </div>
+      </div>
+
+      <!-- CONTROLS + HERO -->
+      <div class="builder-main">
+        <div class="controls-form">
+          <details open class="group">
+            <summary>Basics</summary>
+            <div class="field"><label>Title <span class="rule-counter" data-count-for="title">0 / 256</span></label><input data-key="title" maxlength="256" /></div>
+            <div class="row">
+              <div class="field"><label>Color</label>
+                <div class="color-wrap"><input type="color" data-key="color" data-color="1" /><input data-key="color" data-color-text="1" class="mono" /></div>
+              </div>
+              <div class="field grow"><label>Title link URL <small>(optional)</small></label><input data-key="url" placeholder="https://…" /></div>
+            </div>
+            <div class="field"><label>Description <span class="rule-counter" data-count-for="description">0 / 4096</span></label><textarea data-key="description" rows="5" maxlength="4096"></textarea></div>
+          </details>
+
+          <details class="group type-now_playing">
+            <summary>Now Playing <small>(one card per person streaming)</small></summary>
+            <div class="field"><label>Card body <small>(tokens · <code>{{np.links}}</code> = Links row)</small></label><textarea data-key="np_card_body" rows="8"></textarea></div>
+            <div class="field"><label>Progress</label>
+              <select data-key="np_bar_style">
+                <option value="image">Media play-head image (scrubber on the backdrop · needs Attach Files perm)</option>
+                <option value="unicode">Unicode text bar (add {{np.bar}} to the body)</option>
+              </select>
+            </div>
+            <div class="row np-playhead">
+              <div class="field"><label>Banner size <small>(taller = bigger in Discord)</small></label><input type="number" data-key="np_image_height" min="140" max="520" /></div>
+              <div class="field grow"><label>Accent color <small>(blank = embed color)</small></label><input data-key="np_bar_accent" placeholder="auto" /></div>
+              <label class="check"><input type="checkbox" data-key="np_bar_knob" /> Play-head knob</label>
+            </div>
+            <div class="field"><label>Empty text <small>(nothing playing)</small></label><input data-key="np_empty_text" /></div>
+            <div class="row">
+              <div class="field"><label>Max cards</label><input type="number" data-key="np_max_sessions" min="1" max="25" /></div>
+              <label class="check"><input type="checkbox" data-key="np_show_poster" /> Poster</label>
+              <label class="check"><input type="checkbox" data-key="np_show_backdrop" /> Backdrop</label>
+              <label class="check"><input type="checkbox" data-key="np_link_buttons" /> Link button</label>
+            </div>
+          </details>
+
+          <details class="group type-server_status" open>
+            <summary>Libraries <small>(pick which show in the embed)</small></summary>
+            <label class="check"><input type="checkbox" data-key="srv_show_libraries" /> Show a field per library</label>
+            <div id="srv-lib-list" class="srv-libs"></div>
+            <div class="row">
+              <div class="field grow"><label>Field name <small>(tokens: <code>{{lib.name}}</code> <code>{{lib.icon}}</code>)</small></label><input data-key="srv_lib_field_name" /></div>
+            </div>
+            <div class="field"><label>Field value <small>(<code>{{lib.count}}</code> <code>{{lib.unit}}</code>)</small></label><input data-key="srv_lib_field_value" /></div>
+            <label class="check"><input type="checkbox" data-key="srv_lib_inline" /> Show libraries side by side (inline)</label>
+          </details>
+
+          <details class="group type-server_status">
+            <summary>Storage</summary>
+            <label class="check"><input type="checkbox" data-key="srv_show_storage" /> Include storage bars</label>
+            <div class="field"><label>Bar style</label>
+              <select data-key="st_bar_style">
+                <option value="image">Smooth image bars (rendered PNG)</option>
+                <option value="unicode">Unicode text bars</option>
+              </select>
+            </div>
+            <div class="st-image">
+              <div class="row">
+                <div class="field"><label>Bar height</label><input type="number" data-key="st_bar_height" min="8" max="48" /></div>
+                <div class="field"><label>Image width</label><input type="number" data-key="st_image_width" min="360" max="1000" /></div>
+                <label class="check"><input type="checkbox" data-key="st_bar_rounded" /> Rounded ends</label>
+              </div>
+              <div class="row">
+                <div class="field grow"><label>Fill color <small>(blank = auto: green → amber → red)</small></label><input data-key="st_bar_fill" placeholder="auto" /></div>
+                <div class="field grow"><label>Track color</label><input data-key="st_bar_track" /></div>
+              </div>
+            </div>
+            <div class="st-unicode">
+              <div class="field"><label>Field name (per volume)</label><input data-key="st_field_name" /></div>
+              <div class="field"><label>Field value (per volume)</label><textarea data-key="st_field_value" rows="3"></textarea></div>
+              <label class="check"><input type="checkbox" data-key="st_inline" /> Show volumes side by side (inline)</label>
+            </div>
+          </details>
+
+          <details class="group type-now_playing type-server_status">
+            <summary>Progress bar style</summary>
+            <div class="row">
+              <div class="field"><label>Width</label><input type="number" data-key="bar.width" min="4" max="40" /></div>
+              <div class="field"><label>Filled</label><input class="mono" data-key="bar.filled" maxlength="4" /></div>
+              <div class="field"><label>Empty</label><input class="mono" data-key="bar.empty" maxlength="4" /></div>
+              <label class="check"><input type="checkbox" data-key="bar.show_pct" /> Show %</label>
+            </div>
+            <div class="row">
+              <div class="field grow"><label>Prefix</label><input class="mono" data-key="bar.prefix" /></div>
+              <div class="field grow"><label>Suffix</label><input class="mono" data-key="bar.suffix" /></div>
+            </div>
+            <div class="bar-preview mono" id="bar-preview"></div>
+          </details>
+
+          <details class="group disco-fields" open>
+            <summary>Fields <small>(Discord limits · up to 25 fields)</small></summary>
+            <div class="discord-rules-bar">
+              <span>Fields <b id="field-count">0 / 25</b></span>
+              <span>Total characters <b id="field-total-count">0 / 6000</b></span>
+            </div>
+            <div id="fields-list"></div>
+            <button id="btn-add-field" class="btn field-add-btn">＋ Add field</button>
+          </details>
+
+          <details class="group">
+            <summary>Buttons <small>(links or private interaction responses)</small></summary>
+            <div id="buttons-list"></div>
+            <button id="btn-add-button" class="btn">＋ Add button</button>
+            <p class="muted" style="margin:8px 0 0">Interaction buttons send a private message only to the member who clicks. Link buttons open a URL.</p>
+          </details>
+
+          <details class="group">
+            <summary>Author · Thumbnail · Image · Footer</summary>
+            <div class="row">
+              <div class="field grow"><label>Author name <span class="rule-counter" data-count-for="author_name">0 / 256</span></label><input data-key="author_name" maxlength="256" /></div>
+              <div class="field grow"><label>Author icon URL</label><input data-key="author_icon" /></div>
+            </div>
+            <div class="row">
+              <div class="field"><label>Thumbnail</label>
+                <select data-key="thumbnail_mode"><option value="none">None</option><option value="poster">Now-playing poster</option><option value="url">Custom URL</option><option value="upload">Local upload</option></select>
+              </div>
+              <div class="field grow"><label>Thumbnail URL</label><input data-key="thumbnail_url" placeholder="https://…" /></div>
+              <div class="field upload-field"><label>Local thumbnail</label><div class="upload-control"><input type="file" id="embed-thumb-upload" accept="image/png,image/jpeg,image/webp,image/gif" /><button type="button" class="btn sm" id="embed-thumb-upload-btn">Upload</button></div><span class="upload-status muted" id="embed-thumb-upload-status"></span></div>
+            </div>
+            <div class="row">
+              <div class="field"><label>Big image</label>
+                <select data-key="image_mode"><option value="none">None</option><option value="url">Custom URL</option><option value="upload">Local upload</option></select>
+              </div>
+              <div class="field grow"><label>Image URL</label><input data-key="image_url" placeholder="https://…" /></div>
+              <div class="field upload-field"><label>Local image</label><div class="upload-control"><input type="file" id="embed-image-upload" accept="image/png,image/jpeg,image/webp,image/gif" /><button type="button" class="btn sm" id="embed-image-upload-btn">Upload</button></div><span class="upload-status muted" id="embed-image-upload-status"></span></div>
+            </div>
+            <div class="row">
+              <div class="field"><label>Top image <small>(appears above the embed)</small></label>
+                <select data-key="top_image_mode"><option value="none">None</option><option value="url">Custom URL</option><option value="upload">Local upload</option></select>
+              </div>
+              <div class="field grow"><label>Top image URL</label><input data-key="top_image_url" placeholder="https://…" /></div>
+              <div class="field upload-field"><label>Local top image</label><div class="upload-control"><input type="file" id="embed-top-image-upload" accept="image/png,image/jpeg,image/webp,image/gif" /><button type="button" class="btn sm" id="embed-top-image-upload-btn">Upload</button></div><span class="upload-status muted" id="embed-top-image-upload-status"></span></div>
+            </div>
+            <p class="muted">Discord does not support placing a large image inside the classic embed above the title. Marquee's Top image uses the message image/attachment above the embed so it appears visually at the top while keeping the embed itself intact.</p>
+            <div class="row">
+              <div class="field grow"><label>Footer text <span class="rule-counter" data-count-for="footer_text">0 / 2048</span></label><input data-key="footer_text" maxlength="2048" /></div>
+              <div class="field grow"><label>Footer icon URL</label><input data-key="footer_icon" /></div>
+            </div>
+            <label class="check"><input type="checkbox" data-key="show_timestamp" /> Show timestamp</label>
+          </details>
+        </div>
+
+        <aside class="builder-side">
+          <div class="hero">
+            <div class="hero-label">Live preview <span class="muted" id="hero-note">· real data from your server</span></div>
+            <div class="discord-stage">
+              <div class="dc-msg">
+                <img class="dc-avatar" src="/static/img/marquee-icon-compact.svg?v=78" alt="" />
+                <div class="dc-content">
+                  <div class="dc-head"><span class="dc-name">Marquee</span><span class="dc-bot">APP</span><span class="dc-time">today at 12:00</span></div>
+                  <div id="discord-preview"></div>
+                </div>
+              </div>
+            </div>
+            <div class="hero-send ann-only">
+              <select id="ann-channel"></select>
+              <button id="btn-announce" class="btn primary">Send to channel</button>
+              <span id="ann-result" class="test-result"></span>
+            </div>
+            <div class="hero-send live-only">
+              <span class="muted">This updates automatically once you attach it to a channel in the <a href="#" id="go-panels">Panels</a> tab.</span>
+            </div>
+          </div>
+          <div class="controls-tokens">
+            <div class="tk-head">
+              <span class="tk-title">Insert token</span>
+              <span class="tk-focus" id="tk-focus">click a field to target</span>
+            </div>
+            <div class="tk-dd">
+              <button type="button" class="tk-dd-btn" id="tk-dd-btn">Insert live data…<span class="tk-caret">▾</span></button>
+              <div class="tk-dd-panel hidden" id="tk-dd-panel">
+                <input id="token-search" class="tk-search" placeholder="Search…" autocomplete="off" />
+                <div id="token-groups" class="tk-list"></div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================ PANELS ============================ -->
+    <section id="view-panels" class="view">
+      <div class="row between">
+        <h2>Panels</h2>
+        <button id="btn-new-panel" class="btn primary">＋ New panel</button>
+      </div>
+      <p class="muted">Each panel is a persistent message the bot keeps up to date in a channel.</p>
+      <div id="panels-list" class="cards"></div>
+    </section>
+
+    <!-- ============================ LIVE ============================ -->
+    <section id="view-live" class="view">
+      <div class="row between"><h2>Live Status</h2><button id="btn-refresh-live" class="btn">↻ Refresh</button></div>
+      <div id="live-content"></div>
+    </section>
+
+    <!-- ============================ WEBHOOKS ============================ -->
+    <section id="view-webhooks" class="view">
+      <div class="row between"><h2>Webhooks</h2><button id="btn-new-webhook" class="btn primary">＋ New webhook</button></div>
+      <p class="muted">Send an HTTP POST to any URL — Discord webhook URLs get rich embeds — on playback / recently-added events, or on a cron schedule. This is separate from the Discord bot (the bot stays connected with its own token).</p>
+      <div id="webhooks-list" class="wh-list"></div>
+    </section>
+
+    <!-- ============================ BROADCAST (Jellytoast) ============================ -->
+    <section id="view-broadcast" class="view">
+      <div class="row between"><h2>Broadcast</h2><span class="muted">Drives the Jellyfin <em>Jellytoast</em> (CustomToast) plugin</span></div>
+      <div class="bc-grid">
+        <div class="bc-form">
+          <div class="field"><label>Title</label><input id="bc-title" placeholder="Scheduled maintenance" /></div>
+          <div class="field"><label>Message</label><textarea id="bc-message" rows="3" placeholder="The server will restart in 10 minutes."></textarea></div>
+          <div class="row">
+            <div class="field"><label>Accent</label><div class="color-wrap"><input type="color" id="bc-accent" value="#00a4dc" /><input id="bc-accent-t" class="mono" value="#00a4dc" /></div></div>
+            <div class="field"><label>Background</label><div class="color-wrap"><input type="color" id="bc-bg" value="#1f1f23" /><input id="bc-bg-t" class="mono" value="#1f1f23" /></div></div>
+            <div class="field"><label>Text</label><div class="color-wrap"><input type="color" id="bc-text" value="#ffffff" /><input id="bc-text-t" class="mono" value="#ffffff" /></div></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Position</label><select id="bc-position"><option>top-right</option><option>top-center</option><option>top-left</option><option>bottom-right</option><option>bottom-center</option><option>bottom-left</option></select></div>
+            <div class="field"><label>Size</label><select id="bc-size"><option>small</option><option selected>medium</option><option>large</option></select></div>
+            <div class="field"><label>Animation</label><select id="bc-anim"><option>slide</option><option>fade</option></select></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Duration (ms, 0 = until dismissed)</label><input id="bc-duration" type="number" min="0" value="6000" /></div>
+            <div class="field"><label>Icon</label><select id="bc-icon-kind"><option value="none">None</option><option value="emoji">Emoji</option><option value="url">Image URL</option></select></div>
+            <div class="field grow"><label>Icon value</label><input id="bc-icon-value" placeholder="https://example.com/icon.png" /></div>
+          </div>
+          <div class="row">
+            <label class="check"><input id="bc-dismissible" type="checkbox" checked /> Dismissible</label>
+            <label class="check"><input id="bc-native" type="checkbox" checked /> Native fallback (mobile/TV)</label>
+          </div>
+          <div class="field"><label>Target</label>
+            <select id="bc-target"><option value="all">All connected clients</option><option value="users">Specific users…</option></select>
+          </div>
+          <div class="field bc-users hidden"><label>Users <small>(from active sessions)</small></label><div id="bc-user-list" class="track-list"></div></div>
+          <div class="row">
+            <button id="bc-send" class="btn primary">Send toast</button>
+            <button id="bc-save-preset" class="btn">Save as preset</button>
+            <span id="bc-result" class="test-result"></span>
+          </div>
+        </div>
+
+        <aside class="bc-side">
+          <div class="hero-label">Live preview</div>
+          <div class="bc-stage"><div id="bc-preview" class="bc-toast"></div></div>
+
+          <div class="row between" style="margin-top:14px"><div class="set-subh">Active sessions</div><button id="bc-refresh-sessions" class="btn sm"><span data-icon="refresh"></span></button></div>
+          <div id="bc-sessions" class="bc-sessions"></div>
+
+          <div class="set-subh" style="margin-top:14px">Presets</div>
+          <div id="bc-presets" class="wh-list"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================ SETTINGS ============================ -->
+    <section id="view-settings" class="view">
+      <div class="settings-hero">
+        <div><div class="eyebrow">MARQUEE CONTROL PLANE</div><h2>Settings</h2><p class="muted">Configure connections, security, system behavior, appearance, maintenance, and background services from one place.</p></div>
+      </div>
+      <div class="set-tabs" id="set-tabs">
+        <button class="set-tab on" data-settab="connection"><span data-icon="drive"></span> Connection</button>
+        <button class="set-tab" data-settab="preferences"><span data-icon="settings"></span> Preferences</button>
+        <button class="set-tab" data-settab="server"><span data-icon="monitor"></span> Server</button>
+        <button class="set-tab" data-settab="drives"><span data-icon="drive"></span> Drives</button>
+        <button class="set-tab" data-settab="tasks"><span data-icon="clock"></span> Tasks</button>
+        <button class="set-tab" data-settab="maintenance"><span data-icon="drive"></span> Maintenance</button>
+        <button class="set-tab" data-settab="logs"><span data-icon="chart"></span> Logs</button>
+      </div>
+      <div class="set-sections">
+
+        <div class="set-card set-card-primary" data-settab="connection">
+          <div class="set-card-title"><div><div class="eyebrow">MEDIA</div><div class="set-h"><span data-icon="drive"></span> Jellyfin</div><p class="muted">The primary media-service connection used by Marquee for libraries, sessions, users, artwork, and server administration.</p></div><span class="set-live"><span class="status-dot"></span> Connection</span></div>
+          <div class="field"><label>Internal URL <small>(bot → server, e.g. http://jellyfin:8096)</small></label><input id="s-internal" /></div>
+          <div class="field"><label>Jellyfin public URL <small>(posters & default links in Discord, e.g. https://jellyfin.example.com)</small></label><input id="s-public" placeholder="https://…" /></div>
+          <div class="field"><label>Jellyfin API key</label><input id="s-apikey" type="password" placeholder="•••••• (unchanged)" /></div>
+          <div class="field"><label>Deep-link template <small>(optional — open links in Moonfin/another client. Use <code>{id}</code>. Blank = Jellyfin web.)</small></label><input id="s-deeplink" placeholder="https://media.example.com/Moonfin/Web/#/details?id={id}" /></div>
+          <div class="field"><label>Link label <small>(name for the server link in embeds &amp; <code>{{np.jellyfin_link}}</code> — e.g. your server's name. Blank = Jellyfin.)</small></label><input id="s-linklabel" placeholder="Home Media" /></div>
+          <div class="field"><label>Storage paths <small>(comma-separated, e.g. /media)</small></label><input id="s-paths" /></div>
+          <div class="field"><label>GeoLite2 DB path <small>(optional — MaxMind GeoLite2-City.mmdb for IP geolocation; leave blank to skip)</small></label><input id="s-geolite" placeholder="/config/GeoLite2-City.mmdb" /></div>
+          <div class="row">
+            <button id="btn-test" class="btn"><span data-icon="drive"></span> Test connection</button>
+            <span id="test-result" class="test-result"></span>
+          </div>
+        </div>
+
+        <div class="set-card" data-settab="preferences">
+          <div class="set-h"><span data-icon="settings"></span> Preferences</div>
+          <div class="row">
+            <div class="field"><label>Time format</label>
+              <div class="seg" id="hour-seg"><button type="button" class="seg-b" data-hf="12">12-hour</button><button type="button" class="seg-b" data-hf="24">24-hour</button></div>
+            </div>
+            <div class="field grow"><label>Timezone</label><input id="s-tz" /></div>
+            <div class="field"><label>Panel refresh (s)</label><input id="s-interval" type="number" min="10" /></div>
+          </div>
+        </div>
+
+        <div class="set-card" data-settab="preferences">
+          <div class="set-h"><span data-icon="palette"></span> Appearance <small class="muted">— theme &amp; background</small></div>
+          <p class="muted">Pick a look. Applies instantly and is remembered on this device.</p>
+          <div id="theme-grid" class="theme-grid"></div>
+        </div>
+
+        <div class="set-card" data-settab="connection">
+          <div class="set-h between"><span><span data-icon="lock"></span> Login &amp; security</span><span id="auth-badge" class="pill">…</span></div>
+          <p class="muted">Set a password to require sign-in — needed if you reach Marquee remotely (e.g. over Tailscale). With no password set, the dashboard stays open on your LAN.</p>
+          <div id="auth-body"></div>
+        </div>
+
+        <div class="set-card" data-settab="connection">
+          <div class="set-h between"><span><span data-icon="drive"></span> API keys</span><button id="btn-new-key" class="btn">＋ Generate key</button></div>
+          <p class="muted">Tokens for external tools/scripts to call Marquee's API (send as <code>x-api-token</code>). The LAN dashboard itself stays open — these don't lock it.</p>
+          <div id="keys-list" class="wh-list"></div>
+        </div>
+
+        <div class="set-card set-card-primary" data-settab="connection">
+          <div class="set-card-title"><div><div class="eyebrow">REQUESTS</div><div class="set-h"><span class="seerr-emblem" aria-hidden="true"></span> Seerr</div><p class="muted">Optional request-management connection. Configure it here; the dedicated Seerr section is for administration only.</p></div><span class="set-live"><span class="status-dot"></span> Service</span></div>
+          <div class="row">
+            <div class="field grow"><label>Seerr URL <small>(base URL, e.g. https://requests.example.com)</small></label><input id="s-seerr-url" placeholder="https://…" /></div>
+            <div class="field grow"><label>Seerr API key</label><input id="s-seerr-key" type="password" placeholder="•••••• (unchanged)" /></div>
+          </div>
+          <div class="row"><button id="btn-seerr-test" class="btn primary">Test Seerr connection</button><span id="seerr-test-result" class="test-result"></span></div>
+        </div>
+        <div class="set-card set-card-primary" data-settab="connection">
+          <div class="set-card-title"><div><div class="eyebrow">DISCORD</div><div class="set-h"><span data-icon="message"></span> Discord bot</div><p class="muted">The bot's token, your Discord server and who can use the admin commands. Changes apply straight away; Marquee doesn't restart.</p></div><span class="set-live"><span class="status-dot"></span> Bot</span></div>
+          <div id="settings-discord-content"></div>
+        </div>
+
+        <div class="set-card" data-settab="server">
+          <div class="set-h between"><span><span data-icon="info"></span> System information</span><button id="btn-srv-refresh" class="btn"><span data-icon="refresh"></span> Refresh</button></div>
+          <div id="srv-system"></div>
+        </div>
+        <div class="set-card" data-settab="server">
+          <div class="set-h"><span data-icon="layers"></span> Plugins</div>
+          <div id="srv-plugins"></div>
+        </div>
+        <div class="set-card" data-settab="server">
+          <div class="set-h"><span data-icon="clock"></span> Scheduled tasks <small class="muted">— run Jellyfin server tasks</small></div>
+          <div id="srv-tasks" class="srv-tasks"></div>
+        </div>
+
+        <div class="set-card set-card-primary" data-settab="drives">
+          <div class="set-card-title"><div><div class="eyebrow">STORAGE</div><div class="set-h"><span data-icon="drive"></span> Drive &amp; RAID health</div><p class="muted">Read straight from the kernel inside Marquee's container: array state, rebuild and check progress, member drives and temperatures. Changes are posted to Discord.</p></div><span class="set-live" id="drv-badge"><span class="status-dot"></span> Checking…</span></div>
+          <div id="drv-status"><div class="sk-card" style="height:90px"></div></div>
+        </div>
+        <div class="set-card" data-settab="drives">
+          <div class="set-h"><span data-icon="message"></span> Alerts</div>
+          <p class="muted">Posted when an array degrades or recovers, a rebuild or check starts or finishes, a drive runs hot or disappears, or a volume gets nearly full. Also sent to any webhook with the <code>storage_alert</code> event.</p>
+          <div class="row">
+            <div class="field"><label>Alert channel</label><select id="drv-channel"><option value="">— no Discord alerts —</option></select></div>
+            <div class="field"><label>Mention on critical <small>(optional)</small></label><input id="drv-mention" placeholder="@here or &lt;@&amp;role-id&gt;" /></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Hot drive at <small>(°C)</small></label><input id="drv-temp" type="number" min="30" max="80" /></div>
+            <div class="field"><label>Nearly full at <small>(% used)</small></label><input id="drv-space" type="number" min="50" max="99" /></div>
+            <div class="field"><label>Check every <small>(seconds)</small></label><input id="drv-interval" type="number" min="15" max="3600" /></div>
+          </div>
+          <label class="check"><input type="checkbox" id="drv-checks" /> Announce the monthly consistency check (start / finish)</label>
+          <label class="check"><input type="checkbox" id="drv-hide-small" /> Hide the small DSM system &amp; swap mirrors (under 16&nbsp;GB)</label>
+          <label class="check"><input type="checkbox" id="drv-enabled" /> Monitor drives</label>
+          <div class="row" style="margin-top:12px"><button class="btn primary" id="drv-save">Save alert settings</button><button class="btn" id="drv-test">Send test alert</button></div>
+        </div>
+        <div class="set-card" data-settab="drives">
+          <div class="set-h"><span data-icon="clock"></span> Recent alerts</div>
+          <div id="drv-alerts" class="drv-alerts"></div>
+        </div>
+
+        <div class="set-card" data-settab="tasks">
+          <div class="set-h"><span data-icon="clock"></span> Tasks</div>
+          <div class="row">
+            <div class="field"><label>Recorder interval <small>(seconds)</small></label><input id="s-recint" type="number" min="5" /></div>
+            <div class="field"><label>Library sync <small>(hours)</small></label><input id="s-libhrs" type="number" min="1" /></div>
+          </div>
+          <div class="live-row">
+            <label class="check"><input type="checkbox" id="s-live" /> Live sessions — listen to Jellyfin's websocket so Now Playing, the recorder and Home update the moment playback starts, pauses or stops</label>
+            <div id="live-status" class="muted small"></div>
+          </div>
+          <div id="tasks-list" class="tasks"></div>
+        </div>
+
+        <div class="set-card" data-settab="maintenance">
+          <div class="set-h"><span data-icon="drive"></span> Maintenance</div>
+          <div class="set-subh">Backups</div>
+          <div class="row">
+            <div class="field"><label>Auto backup <small>(hours, 0 = off)</small></label><input id="s-backuphrs" type="number" min="0" /></div>
+            <div class="field"><label>Keep last</label><input id="s-backupkeep" type="number" min="1" /></div>
+            <a class="btn" id="btn-backup-dl" href="/api/backup/download">Download now</a>
+            <button id="btn-backup-run" class="btn">Back up to server</button>
+          </div>
+          <div id="backup-files" class="wh-list"></div>
+          <div class="row" style="margin-top:8px">
+            <label class="btn" for="restore-file">Restore from file…</label>
+            <input id="restore-file" type="file" accept=".db" style="display:none" />
+            <span id="restore-result" class="test-result"></span>
+          </div>
+
+          <div class="set-subh" style="margin-top:16px">Import history</div>
+          <div class="row">
+            <button id="btn-import-pr" class="btn">Import from Playback Reporting plugin</button>
+            <span id="import-result" class="test-result"></span>
+          </div>
+          <p class="muted">Backfills historical watch data from the Jellyfin <em>Playback Reporting</em> plugin. Re-running replaces the previously imported set; your live-recorded history is untouched.</p>
+          <div class="row" style="margin-top:8px">
+            <label class="btn" for="import-js-file">Import from Jellystat backup…</label>
+            <input id="import-js-file" type="file" accept=".json,application/json" style="display:none" />
+            <span id="import-js-result" class="test-result"></span>
+          </div>
+          <p class="muted">Migrate your old stats from Jellystat: export it (Jellystat <em>Settings → Backup</em>, or dump the DB), then upload the <code>.json</code> here. Re-running replaces the previously imported Jellystat set; live history is untouched.</p>
+          <div class="row" style="margin-top:6px">
+            <input id="import-js-path" placeholder="jellystat-export.json" style="max-width:340px" />
+            <button id="btn-import-js-server" class="btn">Import from server file</button>
+            <span id="import-jss-result" class="test-result"></span>
+          </div>
+          <p class="muted">Can't pick the file from this computer? Put it in Marquee's data folder instead, then click <b>Import from server file</b>. In Docker, run <code>docker cp jellystat-export.json marquee:/config/</code> on the server. In the desktop app, use <b>Open data folder</b> in the tray menu.</p>
+
+          <div class="set-subh" style="margin-top:16px">Repair</div>
+          <div class="row">
+            <button id="btn-dedupe" class="btn">Fix duplicate plays</button>
+            <span id="dedupe-result" class="test-result"></span>
+          </div>
+          <p class="muted">Merges live-recorded rows that got split into multiple plays (from pauses / seeks / reconnects) back into single watches. Safe to run anytime; imported history is untouched.</p>
+
+        </div>
+
+        <div class="set-card" data-settab="logs">
+          <div class="set-h between"><span><span data-icon="chart"></span> Logs</span>
+            <div class="row" style="margin:0">
+              <select id="log-level" class="days-sel"><option>ALL</option><option>INFO</option><option>WARNING</option><option>ERROR</option></select>
+              <button id="btn-logs" class="btn"><span data-icon="refresh"></span> Refresh</button>
+            </div>
+          </div>
+          <div id="logs-view" class="logs"></div>
+        </div>
+
+        <div class="row">
+          <button id="btn-save-settings" class="btn primary">Save settings</button>
+          <span id="save-result" class="test-result"></span>
+        </div>
+        <p class="muted warn set-warn"><span data-icon="alert"></span> Without a password, anyone on your network can open Marquee. Set one in Login &amp; security before giving Marquee a public address.</p>
+      </div>
+    </section>
+
+    <!-- ============================ DOCUMENTATION ============================ -->
+    <section id="view-documentation" class="view">
+      <div class="page-head">
+        <div><h2>Help and about</h2><p class="muted">The Marquee guide: connections, Home and statistics, the Discord builder, Seerr, maintenance and troubleshooting.</p></div>
+        <button type="button" class="btn" data-mx-go="about">About Marquee</button>
+      </div>
+      <div class="doc-layout">
+        <aside class="doc-nav">
+          <button data-doc="overview" class="on">Overview</button>
+          <button data-doc="connections">Connections</button>
+          <button data-doc="dashboard">Home &amp; Analytics</button>
+          <button data-doc="libraries">Libraries</button>
+          <button data-doc="users">Users &amp; Activity</button>
+          <button data-doc="discord">Discord &amp; Embeds</button>
+          <button data-doc="broadcast">Broadcast</button>
+          <button data-doc="settings">Settings</button>
+          <button data-doc="seerr">Seerr</button>
+          <button data-doc="maintenance">Maintenance</button>
+          <button data-doc="security">Security</button>
+          <button data-doc="troubleshooting">Troubleshooting</button>
+        </aside>
+        <article id="docs-body" class="doc-body"></article>
+      </div>
+    </section>
+
+    <!-- ============================ ABOUT ============================ -->
+    <section id="view-about" class="view">
+      <div class="page-head"><h2>About</h2><button type="button" class="btn" data-mx-go="documentation">Back to help</button></div>
+      <div id="about-content"></div>
+    </section>
+    </main>
+  </div><!-- .app -->
+
+  <div id="toast" class="toast"></div>
+
+  <div id="seerr-request-modal" class="modal hidden" aria-hidden="true">
+    <div class="modal-backdrop" data-seerr-modal-close></div>
+    <div class="modal-card seerr-request-modal-card" role="dialog" aria-modal="true" aria-labelledby="seerr-request-modal-title">
+      <button type="button" class="modal-close" data-seerr-modal-close aria-label="Close">×</button>
+      <div id="seerr-request-modal-content"></div>
+    </div>
+  </div>
+
+  <!-- Home customize modal -->
+  <div id="home-cust-modal" class="modal hidden">
+    <div class="modal-card">
+      <h3>Customize Watch Statistics</h3>
+      <p class="muted">Toggle cards on or off, and drag ⠿ (or use ↑ ↓) to reorder them.</p>
+      <div id="home-cust-list" class="cust-list"></div>
+      <div class="row between" style="margin-top:14px">
+        <button id="home-cust-reset" class="btn">Reset to default</button>
+        <div class="row" style="margin:0"><button id="home-cust-cancel" class="btn">Cancel</button><button id="home-cust-save" class="btn primary">Save</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- New-panel modal -->
+  <div id="panel-modal" class="modal hidden">
+    <div class="modal-card">
+      <h3 id="panel-modal-title">New panel</h3>
+      <div class="field"><label>Name</label><input id="pm-name" /></div>
+      <div class="field"><label>Type</label>
+        <select id="pm-type"><option value="now_playing">Now Playing</option><option value="server_status">Server (status · libraries · storage)</option></select>
+      </div>
+      <div class="field"><label>Channel</label><select id="pm-channel"></select></div>
+      <div class="field"><label>Template <small>(optional; blank = built-in default)</small></label><select id="pm-template"></select></div>
+      <div class="row">
+        <div class="field"><label>Interval (s)</label><input id="pm-interval" type="number" min="10" value="30" /></div>
+        <label class="check"><input id="pm-enabled" type="checkbox" checked /> Enabled</label>
+      </div>
+      <div class="row between">
+        <button id="pm-cancel" class="btn">Cancel</button>
+        <button id="pm-save" class="btn primary">Save panel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Webhook modal -->
+  <div id="wh-modal" class="modal hidden">
+    <div class="modal-card">
+      <h3 id="wh-modal-title">New webhook</h3>
+      <div class="field"><label>Name</label><input id="wh-name" placeholder="e.g. #now-playing Discord" /></div>
+      <div class="field"><label>URL</label><input id="wh-url" placeholder="https://discord.com/api/webhooks/…" /></div>
+      <div class="row">
+        <div class="field"><label>Trigger</label><select id="wh-trigger"><option value="event">On event</option><option value="scheduled">On schedule (cron)</option></select></div>
+        <div class="field grow wh-event"><label>Event</label><select id="wh-event"><option value="playback_started">Playback started</option><option value="playback_ended">Playback ended</option><option value="media_recently_added">Recently added</option><option value="storage_alert">Drive &amp; RAID alert</option></select></div>
+        <div class="field grow wh-sched hidden"><label>Cron <small>(min hour dom mon dow)</small></label><input id="wh-schedule" placeholder="0 9 1 * *" /></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>HTTP method</label><select id="wh-method"><option>POST</option><option>PUT</option><option>PATCH</option></select></div>
+        <div class="field"><label>Max retries</label><input id="wh-retries" type="number" min="0" max="10" value="3" /></div>
+        <label class="check"><input id="wh-retry" type="checkbox" /> Retry on failure</label>
+        <label class="check"><input id="wh-enabled" type="checkbox" checked /> Enabled</label>
+      </div>
+      <details class="wh-adv"><summary>Advanced (non-Discord URLs)</summary>
+        <div class="field"><label>Headers <small>(JSON)</small></label><textarea id="wh-headers" rows="2" placeholder='{"Authorization": "Bearer …"}'></textarea></div>
+        <div class="field"><label>Payload template <small>(JSON · <code>{{user}}</code> <code>{{item}}</code> <code>{{event}}</code> …)</small></label><textarea id="wh-payload" rows="4" placeholder='{"text": "{{user}} is watching {{item}}"}'></textarea></div>
+      </details>
+      <div class="row between">
+        <button id="wh-delete" class="btn danger">Delete</button>
+        <div class="row" style="margin:0">
+          <button id="wh-test" class="btn">Test</button>
+          <button id="wh-cancel" class="btn">Cancel</button>
+          <button id="wh-save" class="btn primary">Save webhook</button>
+        </div>
+      </div>
+      <span id="wh-result" class="test-result"></span>
+    </div>
+  </div>
+
+  <nav class="mq-tabbar tabbar" id="tabbar" aria-label="Main">
+    <a href="#" data-tab="dashboard" aria-current="page"><span class="ic-slot" data-icon="home"></span>Home</a>
+    <a href="#" data-tab="server"><span class="ic-slot" data-icon="server"></span>Live</a>
+    <a href="#" data-tab="activity"><span class="ic-slot" data-icon="activity"></span>Activity</a>
+    <a href="#" data-tab="libraries"><span class="ic-slot" data-icon="film"></span>Library</a>
+    <a href="#" data-tab="more"><span class="ic-slot" data-icon="more"></span>More</a>
+  </nav>
+
+  <script src="/static/app.js?v=78"></script>
+  <script src="/static/mix.js?v=78"></script>
+</body>
+</html>

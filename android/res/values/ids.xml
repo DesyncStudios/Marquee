@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- view tags used in code -->
+    <item type="id" name="img_url"/>
+    <item type="id" name="blink"/>
+</resources>

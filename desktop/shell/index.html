@@ -1,0 +1,1578 @@
+<!doctype html>
+<html lang="en" data-theme="graphite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Marquee</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/mix.css">
+<style>
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--ground); color: var(--ink); }
+  body { font: 14px/1.5 var(--font-ui); -webkit-font-smoothing: antialiased; overflow: hidden; user-select: none; cursor: default; }
+  input, textarea, code, .sel { user-select: text; cursor: auto; }
+  ::selection { background: rgba(63, 208, 255, .28); }
+  /* No scrollbars anywhere (as in the console): the wheel, trackpad and keys still scroll. */
+  * { scrollbar-width: none; }
+  ::-webkit-scrollbar { display: none; }
+  .mono { font-family: var(--font-mono); }
+  .eyebrow { font: 500 11px/16px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-subtle); }
+  a, .link { color: var(--ink); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; cursor: pointer; }
+  a:hover, .link:hover { text-decoration-color: var(--ink); }
+  .link { background: none; border: 0; padding: 0; font: inherit; }
+  .mq-btn { gap: 8px; white-space: nowrap; }
+  .mq-btn svg { flex: 0 0 auto; }
+  .mq-input.mono { font-family: var(--font-mono); font-size: 13px; letter-spacing: -.01em; }
+  .mq-input.mono::placeholder { font-family: var(--font-ui); font-size: 14px; letter-spacing: 0; }
+  .mark { width: 28px; height: 28px; border-radius: 7px; display: block; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-subtle); flex: 0 0 auto; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-wash); }
+  .dot.crit { background: var(--crit); box-shadow: 0 0 0 3px var(--crit-wash); }
+  .dot.warn { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-wash); }
+  .dot.sig { background: var(--signal); box-shadow: 0 0 0 3px var(--signal-wash); }
+  .dot.off { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink-subtle); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .result { font-size: 13px; line-height: 18px; display: flex; gap: 8px; align-items: center; min-height: 18px; color: var(--ink-muted); }
+  .result.ok { color: var(--ok); } .result.bad { color: var(--crit); }
+  .result:empty { display: none; }
+  .help { margin: 0; font-size: 12.5px; line-height: 18px; color: var(--ink-subtle); }
+  .help b { color: var(--ink-muted); font-weight: 500; }
+  code { font: 12.5px var(--font-mono); color: var(--ink); background: var(--surface-raised); padding: 1px 6px; border-radius: 5px; }
+  .mq-chip { white-space: nowrap; }
+  .chip-off { background: var(--surface-raised); color: var(--ink-subtle); }
+  .screen { display: none; height: 100vh; }
+  .fields { display: grid; gap: 18px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* ------------------------------------------------------------ first start */
+  #s-welcome.on { display: grid; grid-template-columns: minmax(400px, 42%) 1fr; }
+  .w-left { background: var(--surface); border-right: 1px solid var(--line); padding: 48px 64px 44px; display: flex; flex-direction: column; min-height: 0; }
+  .brandrow { display: flex; align-items: center; gap: 11px; }
+  .brandrow .name { font: 600 19px/1 var(--font-ui); letter-spacing: -.035em; }
+  .w-copy { margin-top: auto; }
+  .w-copy h1 { font: 600 44px/48px var(--font-ui); letter-spacing: -.04em; margin: 16px 0 18px; max-width: 12ch; }
+  .w-copy p { color: var(--ink-muted); font-size: 15px; line-height: 23px; margin: 0; max-width: 40ch; }
+  .w-foot { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; font: 12px var(--font-mono); color: var(--ink-subtle); }
+  .w-right { overflow: auto; display: flex; }
+  .w-pane { margin: auto 0; padding: 48px 80px; width: 100%; max-width: 640px; box-sizing: border-box; }
+  .w-pane > .eyebrow { margin-bottom: 18px; }
+  .w-go { display: flex; align-items: center; gap: 14px; margin-top: 28px; flex-wrap: wrap; }
+  .w-go .mq-btn--primary { height: 40px; padding: 0 20px; font-size: 14px; }
+  .w-alt { margin: 36px 0 0; padding-top: 20px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .w-alt .link { font-weight: 500; display: inline-flex; gap: 6px; align-items: center; }
+
+  /* ----------------------------------------------- setting up a fresh server */
+  #s-srvsetup.on { display: grid; grid-template-columns: minmax(400px, 42%) 1fr; }
+  .steps { list-style: none; margin: 28px 0 0; padding: 0; }
+  .steps li { position: relative; display: grid; grid-template-columns: 26px 1fr; gap: 14px; padding: 9px 0; align-items: center; }
+  .steps li:not(:last-child)::after { content: ""; position: absolute; left: 12.5px; top: 37px; bottom: -9px; width: 1px; background: var(--line); }
+  .steps .n { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--control); display: grid; place-items: center;
+    font: 500 11px var(--font-mono); color: var(--ink-subtle); background: var(--surface); position: relative; z-index: 1; }
+  .steps li.cur .n { box-shadow: inset 0 0 0 1.5px var(--ink); color: var(--ink); }
+  .steps li.done .n { background: var(--ink); color: var(--ground); box-shadow: none; }
+  .steps b { font-weight: 600; color: var(--ink-subtle); }
+  .steps li.cur b, .steps li.done b { color: var(--ink); }
+  .srv[aria-pressed="true"] { border-color: var(--ink); }
+  .tried { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font: 12px/18px var(--font-mono); color: var(--ink-subtle); }
+  .ss-pane { display: grid; gap: 18px; }
+  .ss-pane > .eyebrow { margin-bottom: -4px; }
+  .w-go .mq-btn--ghost { height: 40px; }
+
+  /* --------------------------------------------------------- shared fields */
+  .detect { display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--ink-muted); padding: 2px 0; flex-wrap: wrap; }
+  .detect b { color: var(--ink); font-weight: 500; }
+  .detect .mono { color: var(--ink-subtle); font-size: 12.5px; }
+  details > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-muted); }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary svg { transition: transform .15s; }
+  details[open] > summary svg { transform: rotate(90deg); }
+  details > summary:hover { color: var(--ink); }
+  details[open] > summary { margin-bottom: 14px; }
+  .opt-tag { font: 500 11px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-subtle); margin-left: 6px; }
+  .lan-urls { font: 12.5px var(--font-mono); color: var(--ink-muted); }
+  .warnline { font-size: 12.5px; color: var(--warn); margin: 0; }
+  .method { justify-self: start; }
+  /* secrets get a Show button, so people can check what they pasted */
+  .secret { position: relative; display: block; }
+  .secret .mq-input { width: 100%; box-sizing: border-box; padding-right: 64px; }
+  .reveal { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); height: 26px; padding: 0 10px; border: 0; border-radius: 6px;
+    background: transparent; color: var(--ink-subtle); font: 500 12px var(--font-ui); cursor: pointer; }
+  .reveal:hover { color: var(--ink); background: var(--surface-raised); }
+  /* numbered how-to lists */
+  .guide { margin: 0; padding: 14px 16px; list-style: none; counter-reset: g; display: grid; gap: 10px; font-size: 13.5px; line-height: 20px;
+    color: var(--ink-muted); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  .guide li { counter-increment: g; display: grid; grid-template-columns: 26px 1fr; align-items: start; }
+  .guide li::before { content: counter(g, decimal-leading-zero); font: 500 11.5px/20px var(--font-mono); color: var(--ink-subtle); }
+  .guide b { color: var(--ink); font-weight: 500; }
+  .guide .mq-btn { margin-top: 8px; }
+  /* two plain choices instead of a switch */
+  .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pick { display: grid; grid-template-columns: 18px 1fr; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
+    transition: border-color .15s, background .15s; }
+  .pick:hover { border-color: var(--control); }
+  .pick:has(input:checked) { border-color: var(--ink); background: var(--surface); }
+  .pick input { appearance: none; width: 16px; height: 16px; border-radius: 50%; margin: 2px 0 0; box-shadow: inset 0 0 0 1.5px var(--control); cursor: pointer; transition: box-shadow .15s; }
+  .pick input:checked { box-shadow: inset 0 0 0 5px var(--ink); }
+  .pick input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .pick b { display: block; font-weight: 600; font-size: 14px; }
+  .pick span span { display: block; color: var(--ink-muted); font-size: 13px; line-height: 19px; margin-top: 4px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chips:empty, .srv-list:empty { display: none; }
+  .chips button { font: 12.5px var(--font-mono); height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink-muted); cursor: pointer; }
+  .chips button:hover { color: var(--ink); border-color: var(--control); }
+  #s-welcome #jf-test-row { display: none; }
+  /* Marquee servers found on the network */
+  .ss-q { font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -.01em; margin: 6px 0 10px; }
+  .ss-say { font-size: 15px; line-height: 23px; color: var(--ink-muted); margin: 0 0 18px; max-width: 52ch; }
+  .ask-list { display: grid; gap: 10px; }
+  .ask { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 16px; align-items: center; width: 100%; padding: 18px;
+    border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer;
+    transition: border-color .15s, background .15s; }
+  .ask:hover, .ask:focus-visible { border-color: var(--control); background: var(--surface-raised); outline: none; }
+  .ask .ask-ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-raised);
+    border: 1px solid var(--line); color: var(--ink); }
+  .ask b { display: block; font-weight: 600; font-size: 15px; }
+  .ask .what { display: block; color: var(--ink-muted); font-size: 13px; line-height: 19px; margin-top: 4px; }
+  .ask .go { color: var(--ink-subtle); display: inline-flex; }
+  #w-ask-found { margin-top: 26px; }
+  #w-ask-found .eyebrow { margin-bottom: 12px; }
+  .w-back { margin: 0 0 24px; font-size: 13px; }
+  .w-back .link { display: inline-flex; gap: 6px; align-items: center; font-weight: 500; color: var(--ink-muted); }
+  .w-autostart { margin-top: 24px; }
+  .w-docker { margin-top: 28px; }
+  .w-steps { margin: 6px 0 0; padding-left: 20px; color: var(--ink-muted); font-size: 13px; line-height: 22px; }
+  .w-steps b { color: var(--ink); font-weight: 600; }
+  .srv-list { display: grid; gap: 8px; }
+  .srv { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; width: 100%; padding: 14px 16px;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer;
+    transition: border-color .15s, background .15s; }
+  .srv:hover, .srv:focus-visible { border-color: var(--control); background: var(--surface-raised); outline: none; }
+  .srv .dot { grid-row: 1 / span 2; }
+  .srv b { font-weight: 600; font-size: 14.5px; display: flex; gap: 8px; align-items: center; }
+  .srv .sub { grid-column: 2; font: 12.5px var(--font-mono); color: var(--ink-subtle); overflow-wrap: anywhere; }
+  .srv .open { grid-column: 3; grid-row: 1 / span 2; font: 500 13px var(--font-ui); color: var(--ink-muted); display: inline-flex; gap: 6px; align-items: center; }
+  .srv:hover .open { color: var(--ink); }
+  .scan { display: flex; gap: 12px; align-items: center; font-size: 13px; color: var(--ink-muted); min-height: 24px; }
+  .scan .mq-loading { width: 120px; }
+  .scan .link { font-size: 13px; }
+  .or { display: flex; align-items: center; gap: 14px; margin: 30px 0 18px; }
+  .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  /* --------------------------------------------------------- the app frame */
+  #s-frame.on { display: grid; grid-template-columns: 252px minmax(0, 1fr); }
+  .side { border-right: 1px solid var(--line); padding: 22px 14px 16px; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+  .side .brandrow { padding: 0 8px 22px; }
+  .side .brandrow .name { font-size: 18px; }
+  .status { margin: 0 0 22px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); display: grid; gap: 12px; }
+  .status .st { display: grid; grid-template-columns: 8px 1fr; gap: 3px 10px; align-items: center; }
+  .status .st b { font-weight: 600; font-size: 13.5px; line-height: 18px; }
+  .status .st .addr { grid-column: 2; font: 12px/16px var(--font-mono); color: var(--ink-subtle); overflow-wrap: anywhere; white-space: pre-line; }
+  .status .st .addr:empty { display: none; }
+  .status .mq-btn { width: 100%; justify-content: center; }
+  .side .mq-nav-sep { margin: 0 8px 6px; font: 500 11px/16px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+  .side .mq-nav-item { cursor: pointer; }
+  .side .mq-nav-item svg { color: var(--ink-subtle); }
+  .side .mq-nav-item[aria-current="page"] svg { color: var(--ink); }
+  .nav-dot { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 0 3px var(--signal-wash); }
+  .side-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; padding: 14px 8px 0; border-top: 1px solid var(--line);
+    font: 12px var(--font-mono); color: var(--ink-subtle); }
+  .side-foot .mq-btn { height: 28px; padding: 0 8px; font-size: 12.5px; margin-right: -8px; }
+  .main { overflow: auto; position: relative; display: flex; flex-direction: column; min-height: 0; }
+  .strip { display: flex; align-items: center; gap: 14px; padding: 11px 56px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: 13px; }
+  .strip .grow { flex: 1 1 auto; color: var(--ink-muted); }
+  .strip .grow b { color: var(--ink); font-weight: 600; }
+  .page { display: none; padding: 44px 56px 64px; max-width: 1000px; width: 100%; box-sizing: border-box; flex: 1 0 auto; }
+  .page.on { display: block; }
+  .pagehead { margin-bottom: 32px; }
+  .pagehead h1 { font: 600 28px/34px var(--font-ui); letter-spacing: -.035em; margin: 8px 0 8px; }
+  .pagehead p { margin: 0; color: var(--ink-muted); max-width: 60ch; }
+  .sec { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 14px 56px; padding: 28px 0; border-top: 1px solid var(--line); }
+  .sec-head h3 { font: 600 14px/20px var(--font-ui); margin: 0 0 6px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .sec-head p { margin: 0; font-size: 13px; line-height: 19px; color: var(--ink-muted); }
+  .sec-head .need { margin-top: 10px; font: 11.5px/16px var(--font-mono); color: var(--ink-subtle); }
+  .sec-body { display: grid; gap: 16px; align-content: start; min-width: 0; }
+  .savebar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 14px 56px; border-top: 1px solid var(--line);
+    background: rgba(11, 12, 15, .9); backdrop-filter: blur(10px); margin-top: auto; }
+  .savebar .result { flex: 1 1 auto; }
+  .stline { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-muted); }
+  .stline .mono { color: var(--ink-subtle); font-size: 12.5px; }
+  .note { font-size: 12.5px; line-height: 18px; color: var(--ink-subtle); margin: 0; }
+  .note.warn { color: var(--warn); }
+  .switchrow { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .switchrow .mq-switch { flex: 0 0 auto; }
+  .path { font: 12.5px var(--font-mono); color: var(--ink-muted); overflow-wrap: anywhere; }
+  .live { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; }
+  .live .grow { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; color: var(--ink-muted); }
+  .live .grow .link { font-family: var(--font-mono); font-size: 13px; }
+  .bad { font-size: 13px; color: var(--crit); margin: 0; }
+  .warn-t { font-size: 13px; color: var(--warn); margin: 0; }
+  .ra-steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 10px; font-size: 13.5px; color: var(--ink-muted); }
+  .ra-steps li { counter-increment: s; display: grid; grid-template-columns: 26px 1fr; }
+  .ra-steps li::before { content: counter(s, decimal-leading-zero); font: 500 11.5px/21px var(--font-mono); color: var(--ink-subtle); }
+  .ra-steps b { color: var(--ink); font-weight: 500; }
+  .banner { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 10px; background: var(--warn-wash); margin-bottom: 8px; }
+  .banner b { display: block; font-weight: 600; } .banner span { color: var(--ink-muted); font-size: 13px; }
+  .banner .dot { margin-top: 6px; }
+  .ver { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .ver-num { font: 500 30px/34px var(--font-mono); letter-spacing: -.04em; }
+  .u-meta { font: 12.5px var(--font-mono); color: var(--ink-subtle); }
+  .notes { border-left: 1px solid var(--control); padding: 2px 0 2px 16px; color: var(--ink-muted); font-size: 13.5px; line-height: 21px; white-space: pre-line;
+    max-height: 168px; overflow: auto; }
+  .uprog { display: grid; gap: 8px; }
+  .uprog .mq-progress-track { height: 4px; }
+  .uprog .meta { display: flex; justify-content: space-between; font: 12px var(--font-mono); color: var(--ink-subtle); }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 8px 24px; font-size: 13px; margin: 0; }
+  .kv dt { color: var(--ink-subtle); } .kv dd { margin: 0; color: var(--ink-muted); }
+  .kv dd.mono { font-size: 12.5px; }
+  /* The maker's logo, kept apart from Marquee's own and never recoloured. */
+  .kv dd.maker { display: grid; gap: 26px; justify-items: start; padding: 26px 26px 26px 0; }   /* clear space: half the mark's height */
+  .kv dd.maker img { display: block; height: 52px; width: auto; }                            /* never below 48 px: the accents fade */
+
+  /* ------------------------------------------------------- starting / errors */
+  #s-starting.on { display: grid; place-items: center; }
+  .boot { width: min(620px, calc(100vw - 96px)); }
+  .boot .brandrow { margin-bottom: 40px; }
+  .boot h1 { font: 600 30px/36px var(--font-ui); letter-spacing: -.035em; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+  .boot .elapsed { font: 400 13px var(--font-mono); color: var(--ink-subtle); letter-spacing: 0; }
+  .boot > p { color: var(--ink-muted); margin: 0 0 22px; font-size: 15px; }
+  .boot .mq-loading { margin-bottom: 22px; }
+  .cause { border-left: 2px solid var(--crit); padding: 2px 0 2px 16px; margin: 0 0 22px; font-size: 15px; line-height: 22px; color: var(--ink); }
+  .logtail { font: 11.5px/18px var(--font-mono); color: var(--ink-subtle); background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px; height: 108px; overflow: hidden; white-space: pre; display: flex; flex-direction: column; justify-content: flex-end; }
+  .logtail .ln { overflow: hidden; text-overflow: ellipsis; }
+  .logtail .ln.e { color: #E5858D; }
+  .tips { margin: 22px 0 26px; padding: 0; list-style: none; display: grid; gap: 8px; color: var(--ink-muted); font-size: 13.5px; }
+  .tips li { display: grid; grid-template-columns: 22px 1fr; }
+  .tips li::before { content: "—"; color: var(--ink-subtle); }
+  .boot .row { margin-top: 24px; }
+
+  /* ---------------------------------------------------------------- dialog */
+  dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); padding: 0; width: min(460px, calc(100vw - 48px));
+    box-shadow: 0 24px 64px rgba(0,0,0,.55); }
+  dialog::backdrop { background: rgba(5, 6, 8, .62); backdrop-filter: blur(3px); }
+  .dlg-body { padding: 24px 24px 4px; }
+  .dlg-body h2 { font: 600 18px/24px var(--font-ui); letter-spacing: -.02em; margin: 0 0 10px; }
+  .dlg-body p { margin: 0 0 10px; color: var(--ink-muted); font-size: 13.5px; line-height: 20px; }
+  .dlg-foot { padding: 16px 24px 22px; display: flex; justify-content: flex-end; gap: 8px; }
+
+  .nobridge { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 90; }
+
+  @media (max-width: 1180px) {
+    .sec { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .page { padding: 36px 40px 56px; } .savebar, .strip { padding-left: 40px; padding-right: 40px; }
+    .w-left { padding: 40px 44px; } .w-copy h1 { font-size: 36px; line-height: 40px; } .w-pane { padding: 40px 48px; }
+    .picks { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="mq-banner mq-banner--warn nobridge" id="nobridge" hidden><span></span><div><b>Open this page in the Marquee app</b><span>It sets up the desktop app, so it only works inside Marquee's own window.</span></div></div>
+
+<!-- ============================================================ first start -->
+<section class="screen" id="s-welcome">
+  <div class="w-left">
+    <div class="brandrow"><img class="mark" src="/static/img/marquee.svg" alt=""><span class="name">Marquee</span></div>
+    <div class="w-copy">
+      <div class="eyebrow" id="w-eyebrow">Welcome</div>
+      <h1 id="w-title">Connect your Jellyfin server.</h1>
+      <p id="w-lead">Marquee is a live console and Discord bot for Jellyfin, and it runs right here on this PC. Sign in to Jellyfin once and it starts. The Discord bot can wait for Settings.</p>
+    </div>
+    <div class="w-foot"><span id="w-version">Marquee</span><span>Windows</span></div>
+  </div>
+  <div class="w-right">
+    <div class="w-pane" id="w-ask" hidden>
+      <div class="eyebrow">Where is your Jellyfin?</div>
+      <div class="ask-list">
+        <button class="ask" id="w-ask-pc"><span class="ask-ic"><span data-icon="pc"></span></span><span><b>On this PC</b><span class="what">Marquee runs here too, next to Jellyfin. The bot is online while this PC is on.</span></span><span class="go"><span data-icon="chev"></span></span></button>
+        <button class="ask" id="w-ask-server"><span class="ask-ic"><span data-icon="server"></span></span><span><b>On another computer or server</b><span class="what">A NAS or an always-on machine. Marquee runs there in Docker, next to Jellyfin, and this app opens it.</span></span><span class="go"><span data-icon="chev"></span></span></button>
+      </div>
+      <div id="w-ask-found" hidden><div class="eyebrow">Found on your network</div><div class="srv-list" id="w-ask-found-list"></div></div>
+    </div>
+    <div class="w-pane" id="w-jf">
+      <p class="w-back"><button class="link" data-to-ask><span data-icon="back"></span>Back</button></p>
+      <div id="w-found" hidden>
+        <div class="eyebrow" style="margin-bottom:14px">Found on your network</div>
+        <div class="srv-list" id="w-found-list"></div>
+        <p class="w-alt" id="w-local-offer">No Marquee of your own yet? <button class="link" id="w-local-show">Run one on this PC instead</button></p>
+      </div>
+      <div id="w-local">
+        <div class="or eyebrow" id="w-or" hidden>Or run Marquee on this PC</div>
+        <p class="note warn" id="w-local-warn" hidden style="margin:-6px 0 18px">Only if you don't already run Marquee somewhere: two with the same Discord bot would answer everything twice.</p>
+        <div class="eyebrow" id="w-jf-eyebrow">Your Jellyfin server</div>
+        <div id="w-jf-slot"></div>
+        <label class="mq-switch w-autostart"><input type="checkbox" role="switch" id="w-autostart" checked><span class="mq-switch-track"></span>Start Marquee with Windows</label>
+        <p class="help" style="margin:6px 0 0">Marquee runs on this PC, so the bot is online while Marquee runs. Change it any time in Settings → General.</p>
+        <div class="w-go"><button class="mq-btn mq-btn--primary" id="w-start">Connect and start</button><div class="result" id="w-result"></div></div>
+      </div>
+      <p class="w-alt" id="w-alt">Jellyfin on another computer? <button class="link" id="w-to-server">Open Marquee there instead<span data-icon="arrowsm"></span></button></p>
+    </div>
+    <div class="w-pane" id="w-server" hidden>
+      <p class="w-back"><button class="link" data-to-ask><span data-icon="back"></span>Back</button></p>
+      <div class="eyebrow">Your Marquee server</div>
+      <div id="w-rm-slot"></div>
+      <div class="w-go"><button class="mq-btn mq-btn--primary" id="w-connect">Connect</button><div class="result" id="w-rm-result"></div></div>
+      <details class="w-docker" id="w-docker"><summary><span data-icon="chev"></span>Marquee isn't on your server yet?</summary>
+        <div class="fields"><p class="help" style="margin:0">Marquee runs in Docker on the machine where Jellyfin runs.</p>
+          <ol class="w-steps"><li>In Portainer, open <b>Stacks → Add stack</b>.</li><li>Paste Marquee's compose file, then choose <b>Deploy the stack</b>.</li><li>Come back here: this app finds it on your network and sets it up.</li></ol>
+          <p style="margin:4px 0 0"><button class="link" id="w-docker-link" hidden>Add Marquee to your server<span data-icon="external"></span></button></p></div>
+      </details>
+      <p class="w-alt"><button class="link" id="w-to-jf"><span data-icon="back"></span>Run Marquee on this PC instead</button></p>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= setting up a fresh server -->
+<section class="screen" id="s-srvsetup">
+  <div class="w-left">
+    <div class="brandrow"><img class="mark" src="/static/img/marquee.svg" alt=""><span class="name">Marquee</span></div>
+    <div class="w-copy">
+      <div class="eyebrow">New server</div>
+      <h1 id="ss-title">Set up your Marquee server.</h1>
+      <p>It's brand new, so it needs Jellyfin and a password. It all happens here, and the server keeps everything.</p>
+      <ol class="steps" id="ss-steps"></ol>
+    </div>
+    <div class="w-foot"><span id="ss-host"></span><button class="link" id="ss-cancel">Choose another server</button></div>
+  </div>
+  <div class="w-right">
+    <div class="w-pane">
+      <div class="banner" id="ss-refused" hidden><i class="dot warn"></i><div><b>This PC can't set up that server</b><span id="ss-refused-text"></span></div></div>
+      <div class="ss-pane" id="ss-jf" hidden>
+        <div class="eyebrow">Jellyfin, as the server sees it</div>
+        <div class="scan" id="ss-scan"></div>
+        <div class="srv-list" id="ss-found"></div>
+        <ul class="tried" id="ss-tried" hidden></ul>
+        <label class="mq-field"><span class="mq-label" id="ss-url-label">Jellyfin's address</span>
+          <input class="mq-input mono" id="ss-jf-url" placeholder="http://jellyfin:8096" autocomplete="off" spellcheck="false"></label>
+        <p class="help">The address from the server's side: in Docker that's often <b>http://jellyfin:8096</b>, or the server's own address with :8096.</p>
+        <div class="mq-seg method" id="ss-method"><button type="button" class="mq-seg-b" data-m="signin" aria-pressed="true">Sign in</button><button type="button" class="mq-seg-b" data-m="key">Use an API key</button></div>
+        <div class="two" id="ss-signin">
+          <label class="mq-field"><span class="mq-label">Jellyfin user name</span><input class="mq-input" id="ss-user" autocomplete="username" spellcheck="false" placeholder="An administrator"></label>
+          <label class="mq-field"><span class="mq-label">Password</span><span class="secret"><input class="mq-input" id="ss-pass-jf" type="password" autocomplete="current-password"><button type="button" class="reveal" tabindex="-1">Show</button></span></label>
+        </div>
+        <label class="mq-field" id="ss-keybox" hidden><span class="mq-label">API key</span>
+          <span class="secret"><input class="mq-input mono" id="ss-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the key"><button type="button" class="reveal" tabindex="-1">Show</button></span></label>
+        <p class="help" id="ss-signin-help">Use an administrator account, once. The server makes its own API key named <b>Marquee</b> and doesn't keep your password.</p>
+        <details id="ss-more"><summary><span data-icon="chev"></span>Public address<span class="opt-tag">optional</span></summary>
+          <div class="fields"><label class="mq-field"><span class="mq-label">Public address</span>
+            <input class="mq-input mono" id="ss-public" placeholder="https://jellyfin.example.com" autocomplete="off" spellcheck="false"></label>
+            <p class="help">Where links in Discord point. Leave it empty if Jellyfin is only on your network.</p></div>
+        </details>
+      </div>
+      <div class="ss-pane" id="ss-pw" hidden>
+        <div class="eyebrow">A password for Marquee</div>
+        <p class="help" style="font-size:14px;line-height:21px;color:var(--ink-muted)">Anyone on your network could open the console without one. You type it once on each phone or computer; this PC remembers it.</p>
+        <label class="mq-field"><span class="mq-label">Password</span>
+          <span class="secret"><input class="mq-input" id="ss-pass" type="password" autocomplete="new-password" placeholder="At least 10 characters; a short phrase works"><button type="button" class="reveal" tabindex="-1">Show</button></span></label>
+        <p class="help">Skipping leaves the console open to everyone on your network. Settings → Security can add a password later.</p>
+      </div>
+      <div class="ss-pane" id="ss-dc" hidden>
+        <div class="eyebrow">Discord <span class="opt-tag">optional</span></div>
+        <h2 class="ss-q">Set up your Discord bot</h2>
+        <p class="ss-say">Marquee can post what's playing and how your server is doing in your Discord, through a bot of your own. Marquee's Discord page shows every step, one at a time, and it takes about five minutes.</p>
+      </div>
+      <div class="ss-pane" id="ss-done" hidden>
+        <div class="eyebrow">Ready</div>
+        <dl class="kv" id="ss-summary"></dl>
+        <p class="help">The server keeps all of this. Opening it from another computer or your phone needs only the password.</p>
+      </div>
+      <div class="w-go"><button class="mq-btn mq-btn--primary" id="ss-go">Connect Jellyfin</button><button class="mq-btn mq-btn--ghost" id="ss-skip" hidden>Skip</button><div class="result" id="ss-result"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================== app frame -->
+<section class="screen" id="s-frame">
+  <aside class="side">
+    <div class="brandrow"><img class="mark" src="/static/img/marquee.svg" alt=""><span class="name">Marquee</span></div>
+    <div class="status">
+      <div class="st"><i class="dot" id="side-dot"></i><b id="side-title">—</b><span class="addr" id="side-addr"></span></div>
+      <button class="mq-btn mq-btn--primary" id="side-open">Open Marquee</button>
+    </div>
+    <div class="mq-nav-sep">Settings</div>
+    <a class="mq-nav-item" data-page="connection"><span data-icon="plug"></span>Connection</a>
+    <a class="mq-nav-item" data-page="discord"><span data-icon="chat"></span>Discord bot</a>
+    <a class="mq-nav-item" data-page="access"><span data-icon="globe"></span>Remote access</a>
+    <a class="mq-nav-item" data-page="general"><span data-icon="sliders"></span>General</a>
+    <a class="mq-nav-item" data-page="updates"><span data-icon="download"></span>Updates<i class="nav-dot" id="nav-upd" hidden></i></a>
+    <div class="side-foot"><span id="side-version"></span><button class="mq-btn mq-btn--ghost" id="side-quit"><span data-icon="power"></span>Quit</button></div>
+  </aside>
+
+  <div class="main" id="main">
+    <div class="strip" id="upd-strip" hidden><i class="dot sig"></i><span class="grow"><b id="strip-ver"></b> is ready to install.</span>
+      <button class="mq-btn mq-btn--sm" id="strip-see">What's new</button><button class="mq-btn mq-btn--ghost mq-btn--sm" id="strip-later">Not now</button></div>
+
+    <!-- Connection -->
+    <section class="page" id="p-connection">
+      <header class="pagehead"><div class="eyebrow">Settings</div><h1>Connection</h1><p id="conn-lead">Your Jellyfin server, and who can open Marquee's console.</p></header>
+      <div id="conn-local">
+        <section class="sec">
+          <header class="sec-head"><h3>Jellyfin</h3><p>Marquee reads plays, users and libraries from Jellyfin, on this PC or anywhere on your network.</p></header>
+          <div class="sec-body" id="conn-jf-slot"></div>
+        </section>
+        <section class="sec">
+          <header class="sec-head"><h3>Console access</h3><p>The console opens in this window. Marquee runs on this PC at <span class="mono" id="web-local">http://localhost:8099</span>.</p></header>
+          <div class="sec-body fields">
+            <div class="picks" role="radiogroup" aria-label="Who can open the console">
+              <label class="pick"><input type="radio" name="reach" value="pc" id="web-pc"><span><b>Only this PC</b><span>Only this window opens it.</span></span></label>
+              <label class="pick"><input type="radio" name="reach" value="lan" id="web-lan"><span><b>This PC and my network</b><span>The Marquee app on your phone and other computers at home can open it too.</span></span></label>
+            </div>
+            <p class="help" id="web-lan-note" hidden></p>
+            <p class="warnline" id="web-lan-warn" hidden>Anyone on your network can open it. Set a password in Marquee's Settings → Security.</p>
+            <details id="web-more"><summary><span data-icon="chev"></span>Port</summary>
+              <div class="fields"><label class="mq-field" style="max-width:180px"><span class="mq-label">Port</span><input class="mq-input mono" id="web-port" inputmode="numeric" placeholder="8099"></label>
+                <p class="help">If the port is in use, Marquee takes the next free one.</p></div>
+            </details>
+            <p class="help">Away from home too? <b>Remote access</b>, in the sidebar, sets up Cloudflare Tunnel or Tailscale.</p>
+          </div>
+        </section>
+      </div>
+      <div id="conn-remote">
+        <section class="sec">
+          <header class="sec-head"><h3>Marquee server</h3><p>This window opens a Marquee that runs in Docker on another machine. Nothing runs on this PC.</p></header>
+          <div class="sec-body" id="conn-rm-slot"></div>
+        </section>
+      </div>
+      <section class="sec" id="conn-switch">
+        <header class="sec-head"><h3 id="sw-title">Marquee on a server</h3><p id="sw-text"></p></header>
+        <div class="sec-body"><div class="row"><button class="mq-btn" id="sw-go"></button></div><p class="note warn" id="sw-note" hidden></p></div>
+      </section>
+    </section>
+
+    <!-- Discord bot -->
+    <section class="page" id="p-discord">
+      <header class="pagehead"><div class="eyebrow">Settings</div><h1>Discord bot</h1><p>Posts now-playing cards and server stats to your Discord server. Optional: Marquee works without it.</p></header>
+      <div class="banner" id="dc-remote" hidden><i class="dot off"></i><div><b>The bot runs with Marquee on your server</b><span>Its token is set where that Marquee runs (the container's settings), not here.</span></div></div>
+      <section class="sec" id="dc-guided" hidden>
+        <header class="sec-head"><h3>Your Discord bot</h3><p id="dc-guided-state">Marquee's Discord page walks you through it, one step at a time: making your bot in Discord, adding it to your server, and choosing what it posts.</p></header>
+        <div class="sec-body"><div class="row"><button class="mq-btn mq-btn--primary" id="dc-guided-go">Set up your Discord bot</button></div></div>
+      </section>
+      <div id="dc-local">
+        <section class="sec">
+          <header class="sec-head"><h3>Bot token</h3><p id="dc-state">The key that lets Marquee sign in as your bot.</p></header>
+          <div class="sec-body fields">
+            <details id="dc-how"><summary><span data-icon="chev"></span>How do I get a bot token?</summary>
+              <ol class="guide">
+                <li><span>Open the Discord Developer Portal and pick your app, or press <b>New Application</b> to make one.<br><button type="button" class="mq-btn mq-btn--sm" data-link="https://discord.com/developers/applications"><span data-icon="external"></span>Open the Developer Portal</button></span></li>
+                <li><span>Under <b>Bot</b>, press <b>Reset Token</b> and copy it.</span></li>
+                <li><span>Paste it below and save. It's stored encrypted for your Windows account.</span></li>
+              </ol>
+            </details>
+            <label class="mq-field"><span class="mq-label">Bot token</span>
+              <span class="secret"><input class="mq-input mono" id="dc-token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the bot token"><button type="button" class="reveal" tabindex="-1">Show</button></span></label>
+            <p class="help" id="dc-token-hint" hidden></p>
+            <button class="link help" id="dc-clear" hidden style="justify-self:start">Remove the saved token</button>
+          </div>
+        </section>
+        <section class="sec">
+          <header class="sec-head"><h3>Your Discord server <span class="opt-tag">optional</span></h3><p>Makes slash commands show up straight away.</p></header>
+          <div class="sec-body fields">
+            <label class="mq-field"><span class="mq-label">Server ID</span>
+              <input class="mq-input mono" id="dc-guild" inputmode="numeric" autocomplete="off" placeholder="123456789012345678"></label>
+            <p class="help">In Discord, turn on Developer Mode, then right-click your server → <b>Copy Server ID</b>.</p>
+          </div>
+        </section>
+        <section class="sec">
+          <header class="sec-head"><h3>Add the bot to your server</h3><p>Once the bot is online, Marquee's Discord page has the invite link and every channel it can post in.</p></header>
+          <div class="sec-body"><div class="row"><button class="mq-btn" id="dc-open"><span data-icon="external"></span>Open Marquee's Discord page</button></div></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- Remote access -->
+    <section class="page" id="p-access">
+      <header class="pagehead"><div class="eyebrow">Settings</div><h1>Remote access</h1><p>Use Marquee in the app on your phone or another computer when you're away from home. Use one way or both.</p></header>
+      <div class="banner" id="ra-notrunning" hidden><i class="dot warn"></i><div style="flex:1"><b>Marquee isn't running on this PC</b><span id="ra-notrunning-text">Remote access works while Marquee runs here.</span></div><button class="mq-btn mq-btn--sm" id="ra-start" hidden>Start Marquee</button></div>
+      <section class="sec" id="ra-pw" hidden>
+        <header class="sec-head"><h3>Password</h3><p>Anyone who finds a public address would see Marquee, so it needs a password first. You type it once on each device.</p></header>
+        <div class="sec-body">
+          <label class="mq-field"><span class="mq-label">Password for Marquee</span>
+            <span class="secret"><input class="mq-input" id="ra-pw-in" type="password" autocomplete="new-password" placeholder="At least 10 characters; a short phrase works"><button type="button" class="reveal" tabindex="-1">Show</button></span></label>
+          <div class="row"><button class="mq-btn mq-btn--primary" id="ra-pw-go">Set password</button><div class="result" id="ra-pw-result"></div></div>
+        </div>
+      </section>
+      <section class="sec" id="ra-cf">
+        <header class="sec-head"><h3>Cloudflare Tunnel <span class="mq-chip chip-off" id="cf-chip">Off</span></h3>
+          <p>An address on your own domain that the Marquee app reaches from anywhere, with nothing else to install.</p><div class="need">Needs a free Cloudflare account and a domain</div></header>
+        <div class="sec-body">
+          <div id="cf-live"></div>
+          <div id="cf-form" class="fields">
+            <ol class="ra-steps">
+              <li><span>In Cloudflare, open <b>Zero Trust → Networks → Tunnels</b> and create a tunnel of type <b>Cloudflared</b>. <button class="link" data-link="https://one.dash.cloudflare.com/">Open Cloudflare</button></span></li>
+              <li><span>On the install step, copy the command shown (it holds the token) and paste it below.</span></li>
+              <li><span>Add a <b>public hostname</b>: your address, service <b>HTTP</b>, URL <code id="cf-service">localhost:8099</code>.</span></li>
+            </ol>
+            <label class="mq-field"><span class="mq-label">Tunnel token</span>
+              <span class="secret"><input class="mq-input mono" id="cf-token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the install command or the token"><button type="button" class="reveal" tabindex="-1">Show</button></span></label>
+            <label class="mq-field"><span class="mq-label">Your address</span>
+              <input class="mq-input mono" id="cf-host" autocomplete="off" spellcheck="false" placeholder="marquee.example.com"></label>
+          </div>
+          <div class="row"><button class="mq-btn mq-btn--primary" id="cf-go">Turn on</button><button class="mq-btn" id="cf-off" hidden>Turn off</button><button class="mq-btn mq-btn--ghost" id="cf-edit" hidden>Change</button><div class="result" id="cf-result"></div></div>
+          <button class="link help" id="cf-forget" hidden style="justify-self:start">Remove the saved token</button>
+        </div>
+      </section>
+      <section class="sec" id="ra-ts">
+        <header class="sec-head"><h3>Tailscale <span class="mq-chip chip-off" id="ts-chip">Off</span></h3>
+          <p>Private: only your own devices, signed in to your Tailscale network, can open it. Nothing is public.</p><div class="need">Needs Tailscale on this PC and your phone</div></header>
+        <div class="sec-body" id="ts-body"></div>
+      </section>
+    </section>
+
+    <!-- General -->
+    <section class="page" id="p-general">
+      <header class="pagehead"><div class="eyebrow">Settings</div><h1>General</h1><p>How Marquee starts, and where it keeps its files.</p></header>
+      <section class="sec">
+        <header class="sec-head"><h3>Start with Windows</h3><p>Marquee opens in the tray when you sign in, so the bot is always online.</p></header>
+        <div class="sec-body"><div class="switchrow"><span class="stline" id="auto-state">Off</span><label class="mq-switch"><input type="checkbox" role="switch" id="set-autostart"><span class="mq-switch-track"></span></label></div></div>
+      </section>
+      <section class="sec">
+        <header class="sec-head"><h3>Notifications</h3><p>The tray tells you when the bot goes offline, Jellyfin can't be reached, a drive needs a look, or the connection to your server drops, and again when it's fixed.</p></header>
+        <div class="sec-body"><div class="switchrow"><span class="stline" id="notify-state">On</span><label class="mq-switch"><input type="checkbox" role="switch" id="set-notify"><span class="mq-switch-track"></span></label></div></div>
+      </section>
+      <section class="sec">
+        <header class="sec-head"><h3>Closing the window</h3><p>What the close button does.</p></header>
+        <div class="sec-body"><p class="stline" id="close-what" style="margin:0"></p></div>
+      </section>
+      <section class="sec">
+        <header class="sec-head"><h3>Data folder</h3><p>The database, backups, uploads and logs. The same files as <code>/config</code> in Docker, so a backup restores either way.</p></header>
+        <div class="sec-body"><div class="path sel" id="set-data"></div><div class="row"><button class="mq-btn" id="set-folder">Open folder</button><button class="mq-btn" id="set-log">Open log</button></div></div>
+      </section>
+      <section class="sec">
+        <header class="sec-head"><h3>Quit Marquee</h3><p>Stops Marquee and its Discord bot on this PC, and closes the tray icon.</p></header>
+        <div class="sec-body"><div class="row"><button class="mq-btn mq-btn--danger" id="set-quit">Quit Marquee</button></div></div>
+      </section>
+    </section>
+
+    <!-- Updates -->
+    <section class="page" id="p-updates">
+      <header class="pagehead"><div class="eyebrow">Settings</div><h1>Updates</h1><p>New versions come from Marquee's releases on GitHub.</p></header>
+      <section class="sec">
+        <header class="sec-head"><h3>This version</h3><p>Marquee checks for a new version about once a day.</p></header>
+        <div class="sec-body">
+          <div class="ver"><span class="ver-num" id="u-cur"></span><span class="mq-chip" id="u-chip" hidden></span></div>
+          <div class="stline" id="u-line"></div>
+          <div class="row" id="u-check-row"><button class="mq-btn" id="u-check">Check now</button></div>
+        </div>
+      </section>
+      <section class="sec" id="u-new" hidden>
+        <header class="sec-head"><h3>New version</h3><p id="u-new-sub">Setup closes Marquee, updates it and opens it again. The bot is offline for about a minute.</p></header>
+        <div class="sec-body">
+          <div class="ver"><span class="ver-num" id="u-new-ver"></span><span class="u-meta" id="u-new-meta"></span></div>
+          <div class="notes sel" id="u-notes"></div>
+          <div class="uprog" id="u-prog" hidden>
+            <div class="mq-progress mq-progress--signal"><div class="mq-progress-track"><div class="mq-progress-fill" id="u-fill" style="--value:0%;transition:width .3s"></div></div></div>
+            <div class="meta"><span id="u-prog-text">Downloading</span><span id="u-prog-num"></span></div>
+          </div>
+          <div class="row" id="u-actions">
+            <button class="mq-btn mq-btn--primary" id="u-install">Install update</button>
+            <button class="mq-btn" id="u-browser"><span data-icon="external"></span>Download from GitHub</button>
+            <button class="mq-btn mq-btn--ghost" id="u-later">Not now</button>
+            <button class="mq-btn" id="u-cancel" hidden>Cancel</button>
+          </div>
+          <div class="result" id="u-result"></div>
+        </div>
+      </section>
+      <section class="sec">
+        <header class="sec-head"><h3>About</h3><p>A live admin console and Discord bot for your Jellyfin server.</p></header>
+        <div class="sec-body"><dl class="kv" id="u-about"></dl></div>
+      </section>
+    </section>
+
+    <div class="savebar" id="savebar" hidden><div class="result" id="save-result"></div><button class="mq-btn mq-btn--primary" id="save-go">Save changes</button></div>
+  </div>
+</section>
+
+<!-- ======================================================= starting / errors -->
+<section class="screen" id="s-starting">
+  <div class="boot" id="boot">
+    <div class="brandrow"><img class="mark" src="/static/img/marquee.svg" alt="" style="width:36px;height:36px;border-radius:9px"><span class="name">Marquee</span></div>
+    <h1><span id="st-title">Starting Marquee</span><span class="elapsed" id="st-elapsed"></span></h1>
+    <p id="st-msg">The console and the Discord bot are getting ready.</p>
+    <div class="cause" id="st-err" hidden></div>
+    <div class="mq-loading" id="st-bar"></div>
+    <div class="logtail sel" id="st-log-tail" hidden></div>
+    <ul class="tips" id="st-tips" hidden></ul>
+    <div class="row" id="st-actions" hidden><button class="mq-btn mq-btn--primary" id="st-now" hidden>Try now</button><button class="mq-btn mq-btn--primary" id="st-retry">Try again</button><button class="mq-btn" id="st-settings">Settings</button><button class="mq-btn mq-btn--ghost" id="st-log">Open log</button></div>
+  </div>
+</section>
+
+<!-- ============================ field groups that move between first start and Settings -->
+<div hidden id="parking">
+  <div id="jf-group" class="fields">
+    <div class="detect" id="jf-found"><i class="dot off"></i><span>Looking for Jellyfin on this PC…</span></div>
+    <label class="mq-field"><span class="mq-label">Address</span>
+      <input class="mq-input mono" id="jf-url" placeholder="http://localhost:8096" autocomplete="off" spellcheck="false"></label>
+    <div class="mq-seg method" id="jf-method" role="tablist"><button type="button" class="mq-seg-b" data-m="signin">Sign in</button><button type="button" class="mq-seg-b" data-m="key">Use an API key</button></div>
+    <div class="fields" id="jf-signin">
+      <div class="two">
+        <label class="mq-field"><span class="mq-label">Jellyfin user name</span>
+          <input class="mq-input" id="jf-user" autocomplete="username" spellcheck="false" placeholder="An administrator"></label>
+        <label class="mq-field"><span class="mq-label">Password</span>
+          <span class="secret"><input class="mq-input" id="jf-pass" type="password" autocomplete="current-password"><button type="button" class="reveal" tabindex="-1">Show</button></span></label>
+      </div>
+      <p class="help">Use an administrator account, once. Marquee makes its own API key named <b>Marquee</b> and doesn't keep your password.</p>
+    </div>
+    <div class="fields" id="jf-keybox" hidden>
+      <details id="jf-how"><summary><span data-icon="chev"></span>Where do I find the API key?</summary>
+        <ol class="guide">
+          <li><span>In Jellyfin, open <b>Dashboard → API Keys</b>.<br><button type="button" class="mq-btn mq-btn--sm" id="jf-keys-link"><span data-icon="external"></span>Open API Keys in Jellyfin</button></span></li>
+          <li><span>Press <b>+</b> and name the key <b>Marquee</b>.</span></li>
+          <li><span>Copy the key and paste it below. Marquee checks it straight away.</span></li>
+        </ol>
+      </details>
+      <label class="mq-field"><span class="mq-label">API key</span>
+        <span class="secret"><input class="mq-input mono" id="jf-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the key"><button type="button" class="reveal" tabindex="-1">Show</button></span></label>
+    </div>
+    <details id="jf-more"><summary><span data-icon="chev"></span>Public address<span class="opt-tag">optional</span></summary>
+      <div class="fields"><label class="mq-field"><span class="mq-label">Public address</span>
+        <input class="mq-input mono" id="jf-public" placeholder="https://jellyfin.example.com" autocomplete="off" spellcheck="false"></label>
+        <p class="help">Where links in Discord point. Leave it empty if Jellyfin is only on your network.</p></div>
+    </details>
+    <div class="row" id="jf-test-row"><button class="mq-btn" id="jf-test">Test connection</button></div>
+    <div class="result" id="jf-result"></div>
+  </div>
+  <div id="rm-group" class="fields">
+    <div class="fields" id="rm-found-box">
+      <div class="scan" id="rm-scan"></div>
+      <div class="srv-list" id="rm-found"></div>
+    </div>
+    <label class="mq-field"><span class="mq-label" id="rm-label">Server address</span>
+      <input class="mq-input mono" id="rm-url" placeholder="http://192.168.1.50:8099" autocomplete="off" spellcheck="false"></label>
+    <div class="chips" id="rm-recent"></div>
+    <div class="fields" id="rm-pw-box" hidden>
+      <label class="mq-field"><span class="mq-label" id="rm-pw-label">Password</span>
+        <span class="secret"><input class="mq-input" id="rm-pw" type="password" autocomplete="current-password"><button type="button" class="reveal" tabindex="-1">Show</button></span></label>
+      <p class="help">This server has a password. Type it once: this PC keeps a key of its own for it, which you can revoke in the console's Settings, API keys.</p>
+    </div>
+    <p class="help">The address of the computer Marquee runs on, with its port. Docker's default port is 8099. If the server has a password, you sign in once and this app remembers it.</p>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <div class="dlg-body"><h2 id="dlg-title"></h2><div id="dlg-text"></div></div>
+    <div class="dlg-foot"><button class="mq-btn mq-btn--ghost" value="no" id="dlg-no">Cancel</button><button class="mq-btn mq-btn--primary" value="yes" id="dlg-yes">OK</button></div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ic = (d, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const ICONS = {
+    arrowsm: ic('<path d="M5 12h14M13 6l6 6-6 6"/>', 14), back: ic('<path d="M19 12H5M11 18l-6-6 6-6"/>', 14),
+    plug: ic('<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0V8zM12 17v4"/>'), globe: ic('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>'),
+    chat: ic('<path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M9 10h.01M15 10h.01"/>'),
+    sliders: ic('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+    download: ic('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>'), external: ic('<path d="M8 16 16 8M9 8h7v7"/>', 14),
+    power: ic('<path d="M12 4v7M6.6 7.2a7 7 0 1 0 10.8 0"/>', 14), chev: ic('<path d="M9 6l6 6-6 6"/>', 14),
+    check: ic('<path d="M5 12.5 9.5 17 19 7.5"/>', 14),
+    pc: ic('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', 20),
+    server: ic('<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/>', 20),
+  };
+  // A page on how to add Marquee to a server running Jellyfin (Docker). Empty: the steps show, no link.
+  const DOCKER_DOC_URL = "https://github.com/DesyncStudios/marquee/blob/main/docs/docker.md";
+  $$("[data-icon]").forEach((el) => { el.outerHTML = ICONS[el.dataset.icon] || ""; });
+
+  let S = null, api = null, det = null;
+  const call = async (name, ...args) => {
+    if (!api) throw new Error("This page only works inside the Marquee app.");
+    return api[name](...args);
+  };
+  const result = (el, cls, text) => { el.className = "result " + (cls || ""); el.textContent = text || ""; };
+  const host = (u) => String(u || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const mb = (b) => (b / 1e6).toFixed(1) + " MB";
+  const ago = (ts) => {
+    if (!ts) return "never";
+    const s = Math.max(0, Date.now() / 1000 - ts);
+    if (s < 90) return "just now";
+    if (s < 5400) return Math.round(s / 60) + " min ago";
+    if (s < 129600) return Math.round(s / 3600) + " h ago";
+    return Math.round(s / 86400) + " days ago";
+  };
+  const date = (iso) => { try { return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); } catch (e) { return ""; } };
+  async function refreshState() { try { S = await call("state"); } catch (e) { /* keep the last one */ } }
+
+  function ask(title, html, yes) {
+    const d = $("#dlg");
+    $("#dlg-title").textContent = title; $("#dlg-text").innerHTML = html; $("#dlg-yes").textContent = yes;
+    return new Promise((resolve) => { d.onclose = () => resolve(d.returnValue === "yes"); d.returnValue = ""; d.showModal(); });
+  }
+  function wireLinks(root) {
+    $$("[data-copy]", root).forEach((b) => b.onclick = async () => { const was = b.textContent; await call("copy_text", b.dataset.copy); b.textContent = "Copied"; setTimeout(() => { b.textContent = was; }, 1500); });
+    $$("[data-open]", root).forEach((b) => b.onclick = (e) => { e.preventDefault(); call("open_link", b.dataset.open); });
+    $$("[data-link]", root).forEach((a) => a.onclick = (e) => { e.preventDefault(); call("open_link", a.dataset.link); });
+  }
+  wireLinks(document);
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest(".reveal");
+    if (!b) return;
+    e.preventDefault();
+    const input = b.parentElement.querySelector("input");
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    b.textContent = show ? "Hide" : "Show";
+  });
+  const hideSecrets = () => $$(".reveal").forEach((b) => { b.parentElement.querySelector("input").type = "password"; b.textContent = "Show"; });
+  // A Marquee address is for the Marquee app on other devices: copy it, never open it in a browser.
+  const copyBtns = (url) => `<button class="mq-btn mq-btn--sm" data-copy="${esc(url)}">Copy address</button>`;
+  const APP_ADDRESS = `<p class="help">For the Marquee app on your phone and other computers: add a server with this address.</p>`;
+
+  // ----------------------------------------------------------- routing
+  const PAGES = ["connection", "discord", "access", "general", "updates"];
+  function showScreen(name) { $$(".screen").forEach((s) => s.classList.toggle("on", s.id === "s-" + name)); }
+  function route() {
+    let h = location.hash.replace("#", "");
+    if (h === "starting") { showScreen("starting"); return startBoot(); }
+    if (h === "srvsetup" && ss.url) return showServerSetup();
+    if (h === "signin") return openSignin();
+    if (!(S && S.mode)) return openWelcome(h === "remote" ? "server" : h === "local" ? "jf" : "ask");
+    if (h === "local" || h === "remote") { connTab = h; h = "connection"; }
+    if (!PAGES.includes(h)) h = "connection";
+    openPage(h);
+  }
+  window.addEventListener("hashchange", async () => { await refreshState(); route(); });
+
+  // --------------------------------------------------------- first start
+  // One screen: Jellyfin (found on this PC, or an address), sign in, start.
+  // A Marquee that already runs on a server is the small link underneath.
+  let welcomeFilled = false;
+  function openWelcome(pane) {
+    const wasServer = $("#s-welcome").classList.contains("on") && !$("#w-server").hidden;
+    showScreen("welcome");
+    const server = pane === "server", asking = pane === "ask";
+    $("#w-ask").hidden = !asking;
+    $("#w-jf").hidden = asking || server; $("#w-server").hidden = asking || !server;
+    $("#w-eyebrow").textContent = server ? "Marquee on a server" : "Welcome";
+    $("#w-title").textContent = asking ? "Where is your Jellyfin?" : server ? "Open your Marquee server." : "Run Marquee on this PC.";
+    $("#w-lead").textContent = asking
+      ? "Marquee is a live console and Discord bot for Jellyfin. It runs wherever Jellyfin runs: on this PC, or on the server next to it. Either way, you only ever use this app."
+      : server
+      ? "Marquee runs in Docker next to Jellyfin on that machine, and this app opens it. Nothing else runs on this PC."
+      : "Marquee runs right here, next to Jellyfin. Sign in to Jellyfin once and it starts. The Discord bot can wait for Settings.";
+    $("#w-version").textContent = "Marquee " + (S ? S.version : "");
+    if (asking) { findServers().then(showFoundOnAsk); return; }
+    if (server) {
+      if (wasServer) return;
+      $("#w-rm-slot").replaceChildren($("#rm-group")); fillRemote();
+      fillFound((url) => { $("#rm-url").value = url; connect($("#w-rm-result")); });
+    } else {
+      $("#w-jf-slot").replaceChildren($("#jf-group"));
+      if (!welcomeFilled) { welcomeFilled = true; fillLocal(); setMethod("signin"); }
+      findServers().then(showFoundOnWelcome);
+    }
+  }
+  // A Marquee already on the network: one click opens it here (its password, if any, in the server pane).
+  function showFoundOnAsk(list) {
+    if (!list.length || $("#w-ask").hidden) return;
+    $("#w-ask-found").hidden = false;
+    $("#w-ask-found-list").innerHTML = list.map(srvRow).join("");
+    $$("#w-ask-found-list .srv").forEach((b) => b.onclick = () => openServerPane(b.dataset.url));
+  }
+  $("#w-ask-pc").onclick = () => { wantLocal = true; location.hash = "local"; };
+  $("#w-ask-server").onclick = () => { location.hash = "remote"; };
+  $$("[data-to-ask]").forEach((b) => b.onclick = () => { location.hash = ""; });
+  if (DOCKER_DOC_URL) { $("#w-docker-link").hidden = false; $("#w-docker-link").onclick = () => call("open_link", DOCKER_DOC_URL); }
+  // The server wants the app to sign in again (its password changed, or the app's key was removed).
+  async function openSignin() {
+    let st = {};
+    try { st = await call("status"); } catch (e) { /* the shell's own state still names the server */ }
+    const url = st.url || (S && S.remote_url) || "";
+    openWelcome("server");
+    $("#w-eyebrow").textContent = "Sign in";
+    $("#w-title").textContent = "Sign in to " + (st.name || host(url) || "your Marquee server") + ".";
+    $("#w-lead").textContent = "The server asked this app to sign in again: its password changed, or this app's key was removed in its Settings → API keys.";
+    $("#rm-url").value = url;
+    $("#rm-pw-box").hidden = false;
+    $("#rm-pw-label").textContent = "Password for " + (st.name || host(url));
+    result($("#w-rm-result"));
+    setTimeout(() => $("#rm-pw").focus(), 60);
+  }
+  // A Marquee already on the network comes first: one click opens it here.
+  function showFoundOnWelcome(list) {
+    if (!list.length || !$("#w-server").hidden) return;
+    $("#w-found").hidden = false;
+    $("#w-found-list").innerHTML = list.map(srvRow).join("");
+    $$("#w-found-list .srv").forEach((b) => b.onclick = () => openServerPane(b.dataset.url));
+    // One already runs: running a second here is the exception, so it folds away behind a link
+    // (unless the person just asked for it).
+    if (wantLocal) { showLocal(); return; }
+    $("#w-local").hidden = true; $("#w-local-offer").hidden = false;
+    $("#w-title").textContent = list.length === 1 ? "Your Marquee is already running." : "Marquee is already running on your network.";
+    $("#w-lead").textContent = list.length === 1
+      ? "Open it in this app: the console, the bot and its settings, all from this PC."
+      : "Open one in this app: the console, the bot and its settings, all from this PC.";
+    $("#w-alt").innerHTML = 'Server not listed? <button class="link" id="w-to-server">Type its address' + ICONS.arrowsm + "</button>";
+    $("#w-to-server").onclick = () => { location.hash = "remote"; };
+  }
+  $("#w-to-server").onclick = () => { location.hash = "remote"; };
+  let wantLocal = false;
+  function showLocal() {
+    wantLocal = true;
+    $("#w-local").hidden = false; $("#w-or").hidden = false; $("#w-local-warn").hidden = false; $("#w-local-offer").hidden = true;
+  }
+  $("#w-local-show").onclick = showLocal;
+  // A server picked on the first screen: show the server pane (where its password goes), then connect there.
+  function openServerPane(url) {
+    openServerPane.show();
+    $("#rm-url").value = url;
+    connect($("#w-rm-result"));
+  }
+  openServerPane.show = () => {
+    if (location.hash !== "#remote") location.hash = "remote";
+    openWelcome("server");
+  };
+  $("#w-to-jf").onclick = () => { wantLocal = true; location.hash = "local"; };
+  $("#w-start").onclick = () => startLocal($("#w-result"));
+  $("#w-connect").onclick = () => connect($("#w-rm-result"));
+  $("#s-welcome").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !e.target.matches("input")) return;
+    e.preventDefault();
+    ($("#w-server").hidden ? $("#w-start") : $("#w-connect")).click();
+  });
+  function detect() {
+    if (!det) det = call("detect_jellyfin").catch(() => ({ found: false }));
+    return det;
+  }
+
+  // ------------------------------------------------------------ Jellyfin
+  let jfChecked = "", jfName = "", jfKey = "", method = "signin";
+  function setMethod(m) {
+    method = m;
+    $$("#jf-method .mq-seg-b").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === m)));
+    $("#jf-signin").hidden = m !== "signin";
+    $("#jf-keybox").hidden = m !== "key";
+    $("#jf-test-row").hidden = m !== "key";
+    result($("#jf-result"));
+    dirty();
+  }
+  $$("#jf-method .mq-seg-b").forEach((b) => b.onclick = () => setMethod(b.dataset.m));
+  async function fillLocal() {
+    const L = S.local;
+    $("#jf-url").value = L.jellyfin_url || "";
+    $("#jf-public").value = L.public_url || "";
+    $("#jf-more").open = !!L.public_url;
+    $("#jf-key").value = ""; $("#jf-user").value = ""; $("#jf-pass").value = ""; jfKey = "";
+    $("#jf-key").placeholder = L.has_key ? "Saved. Paste a new key to replace it." : "Paste the key";
+    $("#jf-how").open = !L.has_key;
+    $("#dc-token").value = "";
+    $("#dc-token").placeholder = L.has_token ? "Saved. Paste a new token to replace it." : "Paste the bot token";
+    $("#dc-guild").value = L.guild_id || "";
+    $("#dc-how").open = !L.has_token;
+    $("#dc-token-hint").hidden = true;
+    $("#web-lan").checked = !!L.lan;
+    $("#web-pc").checked = !L.lan;
+    $("#web-port").value = L.port || 8099;
+    $("#web-more").open = (L.port || 8099) !== 8099;
+    hideSecrets();
+    lanNote();
+    result($("#jf-result"));
+    const found = $("#jf-found");
+    found.innerHTML = '<i class="dot off"></i><span>Looking for Jellyfin on this PC…</span>';
+    const d = await detect();
+    if (d && d.found) {
+      jfName = jfName || d.name || "";
+      found.innerHTML = `<i class="dot ok"></i><span>Found <b>${esc(d.name)}</b> on this PC</span><span class="mono">${esc(host(d.url))}${d.version ? " · " + esc(d.version) : ""}</span>`;
+      if (!$("#jf-url").value) $("#jf-url").value = d.url;
+    } else {
+      found.innerHTML = '<i class="dot off"></i><span>No Jellyfin answered on this PC. Enter its address: it can be on another computer, or in Docker.</span>';
+      if (!$("#jf-url").value) $("#jf-url").placeholder = "http://192.168.1.50:8096";
+    }
+    snapshot();
+  }
+  $("#jf-keys-link").onclick = (e) => {
+    e.preventDefault();
+    const u = ($("#jf-url").value || $("#jf-url").placeholder).trim().replace(/\/+$/, "");
+    call("open_link", (/^https?:\/\//.test(u) ? u : "http://" + u) + "/web/#/dashboard/keys");
+  };
+  async function testJellyfin() {
+    const url = $("#jf-url").value.trim(), key = $("#jf-key").value.trim();
+    result($("#jf-result"), "", "Checking…");
+    try {
+      const r = await call("test_jellyfin", url, key);
+      if (!r.ok) { result($("#jf-result"), "bad", r.error); return false; }
+      $("#jf-url").value = r.url;
+      jfName = r.name || "";
+      result($("#jf-result"), "ok", `Connected to ${r.name}${r.version ? " · Jellyfin " + r.version : ""}${r.key_ok ? ". The key works." : key ? "." : ". Add the API key too."}`);
+      jfChecked = r.url + "|" + key;
+      return r.key_ok || (!key && S.local.has_key);
+    } catch (e) { result($("#jf-result"), "bad", e.message || String(e)); return false; }
+  }
+  $("#jf-test").onclick = testJellyfin;
+  // A pasted key is checked straight away.
+  let keyTimer = null;
+  $("#jf-key").addEventListener("input", () => {
+    clearTimeout(keyTimer);
+    if ($("#jf-key").value.trim().length >= 16 && $("#jf-url").value.trim()) keyTimer = setTimeout(testJellyfin, 500);
+  });
+  // -> true when Jellyfin is reachable and Marquee has a working key (new, or the saved one).
+  async function checkJellyfin(out) {
+    const url = $("#jf-url").value.trim();
+    if (!url) { result(out, "bad", "Enter Jellyfin's address first."); $("#jf-url").focus(); return false; }
+    if (method === "signin") {
+      const user = $("#jf-user").value.trim();
+      if (!user && S.local.has_key && S.mode === "local") return (jfKey = "", true);   // keep the saved key
+      if (!user) { result(out, "bad", "Enter your Jellyfin user name and password."); $("#jf-user").focus(); return false; }
+      if (jfKey && jfChecked === url + "|signin:" + user) return true;
+      result(out, "", "Signing in to Jellyfin…");
+      try {
+        const r = await call("jellyfin_sign_in", url, user, $("#jf-pass").value);
+        if (!r.ok) { result(out, "bad", r.error); result($("#jf-result"), "bad", r.error); return false; }
+        jfKey = r.key; jfName = r.name || ""; $("#jf-url").value = r.url; $("#jf-pass").value = "";
+        jfChecked = r.url + "|signin:" + user;
+        result($("#jf-result"), "ok", `Signed in to ${r.name}. Marquee has its own key now.`);
+        result(out);
+        return true;
+      } catch (e) { result(out, "bad", e.message || String(e)); return false; }
+    }
+    const key = $("#jf-key").value.trim();
+    if (!key && !S.local.has_key) { result(out, "bad", "Paste the Jellyfin API key first."); $("#jf-key").focus(); return false; }
+    if (jfChecked !== url + "|" + key) {
+      result(out, "", "Checking Jellyfin…");
+      if (!(await testJellyfin())) { result(out, "bad", "Fix the Jellyfin details first."); return false; }
+    }
+    result(out);
+    return true;
+  }
+  async function startLocal(out) {
+    // The Discord page only changes the bot: saving it never waits on Jellyfin.
+    if (!(page === "discord" && S && S.mode === "local") && !(await checkJellyfin(out))) return;
+    result(out, "", "Saving…");
+    try {
+      const r = await call("start_local", {
+        jellyfin_url: $("#jf-url").value.trim(), api_key: jfKey || $("#jf-key").value.trim(), public_url: $("#jf-public").value.trim(),
+        discord_token: $("#dc-token").value.trim(), guild_id: $("#dc-guild").value.trim(), clear_token: clearToken,
+        lan: $("#web-lan").checked, port: $("#web-port").value.trim(),
+      });
+      if (!r.ok) { result(out, "bad", r.error); return; }
+      clearToken = false;
+      if ($("#s-welcome").classList.contains("on")) {   // first start on this PC: the switch under the form
+        try { await call("set_start_with_windows", $("#w-autostart").checked); } catch (e) { /* Settings → General has it too */ }
+      }
+      if (r.starting) location.hash = "starting";
+      else { await refreshState(); fillSide(); fillLocal(); result(out, "ok", "Saved."); }
+    } catch (e) { result(out, "bad", e.message || String(e)); }
+  }
+
+  // ------------------------------------------------------ console access
+  function lanNote() {
+    const on = $("#web-lan").checked, port = $("#web-port").value || 8099;
+    $("#web-local").textContent = `http://localhost:${port}`;
+    const urls = ((S && S.local.lan_urls) || []).map((u) => u.replace(/:\d+$/, ":" + port));
+    $("#web-lan-note").innerHTML = on && urls.length ? `In the Marquee app on other devices, use <span class="lan-urls">${esc(urls[0])}</span>. Windows may ask once to let Marquee through the firewall.`
+      : on ? "Windows may ask once to let Marquee through the firewall." : "";
+    $("#web-lan-note").hidden = !on;
+    $("#web-lan-warn").hidden = !on;
+  }
+  $("#web-lan").onchange = lanNote;
+  $("#web-pc").onchange = lanNote;
+  $("#web-port").oninput = lanNote;
+
+  // -------------------------------------------------------- Discord bot
+  let clearToken = false;
+  $("#dc-token").addEventListener("input", () => {
+    const t = $("#dc-token").value.trim();
+    const bad = t && !/^[\w-]{20,}\.[\w-]{4,}\.[\w-]{20,}$/.test(t);
+    $("#dc-token-hint").textContent = bad ? "That doesn't look like a bot token. It's one long line in three parts, separated by dots." : "";
+    $("#dc-token-hint").hidden = !bad;
+  });
+  $("#dc-clear").onclick = () => { clearToken = true; $("#dc-token").value = ""; $("#dc-token").placeholder = "Removed when you save"; $("#dc-clear").hidden = true; dirty(); };
+  $("#dc-guided-go").onclick = async () => { const r = await call("open_current", "/discord"); if (r && r.starting) location.hash = "starting"; };
+  $("#dc-open").onclick = async () => { const r = await call("open_current", "/discord"); if (r && r.starting) location.hash = "starting"; };
+  let dcRemote = null;   // the server's Discord settings, in server mode
+  async function fillDiscord() {
+    // One flow in both modes: the console's guided Discord page. Here: where the bot stands, and the way in.
+    dcRemote = null;
+    const c = await call("server_discord_config").catch(() => ({ ok: false }));
+    $("#dc-remote").hidden = true; $("#dc-local").hidden = true; $("#dc-guided").hidden = false; $("#savebar").hidden = true;
+    const bot = (c && c.ok && c.bot) || {};
+    const online = bot.state === "online";
+    const notHere = S.mode === "local" && c && c.running === false;
+    $("#dc-guided-state").innerHTML = online ? `<span class="stline" style="display:inline-flex"><i class="dot ok"></i>Online as ${esc(bot.user || "your bot")}.</span> Marquee's Discord page has where it posts and what.`
+      : bot.state === "bad_token" ? `<span class="stline" style="display:inline-flex"><i class="dot crit"></i>${esc(bot.error || "Discord turned the bot's token down.")}</span> Marquee's Discord page shows how to fix it.`
+      : c && c.ok && c.has_token ? `<span class="stline" style="display:inline-flex"><i class="dot warn"></i>Your bot isn't online yet.</span> Marquee's Discord page shows what to check.`
+      : notHere ? "Marquee isn't running on this PC right now. The button starts it and opens its Discord page, which walks you through your bot one step at a time."
+      : "Marquee's Discord page walks you through it, one step at a time: making your bot in Discord, adding it to your server, and choosing what it posts.";
+    $("#dc-guided-go").textContent = online ? "Open Marquee's Discord page" : "Set up your Discord bot";
+  }
+
+  // ------------------------------------------------------- server form
+  let scanP = null;
+  const srvRow = (s) => `<button type="button" class="srv" data-url="${esc(s.url)}"><i class="dot ${s.bot_ready ? "ok" : "warn"}"></i>` +
+    `<b>${esc(s.name || host(s.url))}${s.setup_needed ? ' <span class="mq-chip mq-chip--signal">Needs setup</span>' : ""}</b>` +
+    `<span class="sub">${esc([s.name ? host(s.url) : "", s.version ? "Marquee " + s.version : "Marquee", s.bot_ready ? "" : "bot offline"].filter(Boolean).join(" · "))}</span>` +
+    (S && S.mode === "remote" && s.url === S.remote_url ? '<span class="open">In use</span>' : `<span class="open">Open${ICONS.arrowsm}</span>`) + "</button>";
+  function findServers(again) {
+    if (!scanP || again) scanP = call("find_servers").catch(() => []);
+    return scanP;
+  }
+  async function fillFound(onPick) {
+    const box = $("#rm-found"), sc = $("#rm-scan");
+    sc.innerHTML = '<div class="mq-loading"></div><span>Looking for Marquee on your network…</span>';
+    box.innerHTML = "";
+    const list = await findServers(true);
+    box.innerHTML = list.map(srvRow).join("");
+    sc.innerHTML = (list.length ? `<span>${list.length === 1 ? "Found one Marquee" : `Found ${list.length} Marquee servers`} on your network.</span>`
+      : "<span>No Marquee answered on your network. Type its address below.</span>") + '<button class="link" id="rm-rescan">Look again</button>';
+    $("#rm-rescan").onclick = () => fillFound(onPick);
+    $("#rm-label").textContent = list.length ? "Or type its address" : "Server address";
+    $$(".srv", box).forEach((b) => b.onclick = () => onPick(b.dataset.url));
+  }
+  function fillRemote() {
+    $("#rm-url").value = S.remote_url || "";
+    const rec = (S.recent || []).filter((u) => u !== S.remote_url);
+    $("#rm-recent").innerHTML = rec.map((u) => `<button type="button" data-u="${esc(u)}">${esc(host(u))}</button>`).join("");
+    $$("#rm-recent button").forEach((b) => b.onclick = () => { $("#rm-url").value = b.dataset.u; dirty(); });
+  }
+  async function connect(out) {
+    result(out, "", "Connecting…");
+    const pwBox = $("#rm-pw-box");
+    try {
+      const r = await call("connect_remote", $("#rm-url").value.trim(), pwBox.hidden ? "" : $("#rm-pw").value);
+      if (r.ok) { $("#rm-pw").value = ""; pwBox.hidden = true; return; }
+      if (r.code === "setup") { result(out); return openServerSetup(r.url, r.name); }
+      if (r.code === "server_old") { result(out); location.hash = "starting"; return; }
+      if (r.code === "need_password") {
+        if ($("#s-welcome").classList.contains("on") && $("#w-server").hidden) {
+          openServerPane.show();          // the password field lives in the server pane
+          out = $("#w-rm-result");
+        }
+        pwBox.hidden = false;
+        $("#rm-pw-label").textContent = "Password for " + (r.name || host(r.url));
+        $("#rm-url").value = r.url;
+        setTimeout(() => $("#rm-pw").focus(), 60);
+        result(out, "", "This server has a password. Type it, then connect again.");
+        return;
+      }
+      result(out, "bad", r.error);
+    } catch (e) { result(out, "bad", e.message || String(e)); }
+  }
+
+  // ------------------------------------------------- setting up a fresh server
+  // The server's own first-run setup (docs/setup-api.md), in the app's screens:
+  // Jellyfin as the server sees it, a password, the Discord bot, then it opens.
+  const ss = { url: "", name: "", step: "jellyfin", method: "signin", detected: false, done: {} };
+  const SS_STEPS = [["jellyfin", "Jellyfin"], ["password", "Password"], ["discord", "Discord"], ["finish", "Open it"]];
+  function openServerSetup(url, name) {
+    Object.assign(ss, { url, name: name || "", step: "jellyfin", detected: false, done: {} });
+    location.hash = "srvsetup";
+    if (location.hash === "#srvsetup") showServerSetup();
+  }
+  async function showServerSetup() {
+    showScreen("srvsetup");
+    $("#ss-title").textContent = "Set up " + (ss.name || host(ss.url)) + ".";
+    $("#ss-host").textContent = host(ss.url);
+    $("#ss-refused").hidden = true;
+    result($("#ss-result"), "", "Asking the server…");
+    const st = await call("server_setup", ss.url);
+    result($("#ss-result"));
+    if (st.done) { result($("#ss-result"), "", "Already set up. Opening it…"); location.hash = ""; $("#rm-url").value = ss.url; return connect($("#ss-result")); }
+    if (!st.ok || !st.allowed) {
+      $("#ss-refused").hidden = false;
+      $("#ss-refused-text").textContent = (st.refusal && st.refusal.message) || st.error || "The server didn't allow it.";
+      $$(".ss-pane").forEach((x) => { x.hidden = true; }); $("#ss-go").hidden = true; $("#ss-skip").hidden = true;
+      return;
+    }
+    $("#ss-go").hidden = false;
+    if (st.steps && st.steps.jellyfin && st.steps.jellyfin.done) ss.done.jellyfin = st.steps.jellyfin.name || "Connected";
+    if (st.claimed && !st.mine) { result($("#ss-result"), "bad", "Setup is under way on another device. Finish it there, or restart the server to start over here."); }
+    ssStep(st.next || "jellyfin");
+  }
+  function ssStep(step) {
+    ss.step = step;
+    const order = SS_STEPS.map((s) => s[0]), at = order.indexOf(step);
+    $("#ss-steps").innerHTML = SS_STEPS.map(([k, label], i) => {
+      const cls = i < at ? "done" : i === at ? "cur" : "";
+      return `<li class="${cls}"><span class="n">${cls === "done" ? ICONS.check : String(i + 1).padStart(2, "0")}</span><b>${label}</b></li>`;
+    }).join("");
+    $("#ss-jf").hidden = step !== "jellyfin"; $("#ss-pw").hidden = step !== "password";
+    $("#ss-dc").hidden = step !== "discord"; $("#ss-done").hidden = step !== "finish";
+    $("#ss-go").textContent = { jellyfin: "Connect Jellyfin", password: "Set password", discord: "Set up your Discord bot", finish: "Open Marquee" }[step];
+    $("#ss-skip").hidden = !(step === "password" || step === "discord");
+    $("#ss-skip").textContent = step === "password" ? "Skip" : "Skip for now";
+    result($("#ss-result"));
+    if (step === "jellyfin" && !ss.detected) ssDetect();
+    if (step === "finish") {
+      $("#ss-summary").innerHTML = `<dt>Jellyfin</dt><dd>${esc(ss.done.jellyfin || "Connected")}</dd>` +
+        `<dt>Password</dt><dd>${ss.done.password ? "Set. This PC remembers it." : "None: anyone on your network can open it."}</dd>` +
+        `<dt>Discord</dt><dd>${esc(ss.done.discord || "Not yet. Set it up any time on Marquee's Discord page.")}</dd>`;
+    }
+    const first = { jellyfin: "#ss-user", password: "#ss-pass" }[step];
+    if (first) setTimeout(() => $(first).focus(), 60);
+  }
+  async function ssDiscordSkip(out) {
+    const r = await call("server_discord", ss.url, {}, true);
+    if (!r.ok) return result(out, "bad", r.error);
+    ssStep("finish");
+  }
+  async function ssDetect() {
+    ss.detected = true;
+    $("#ss-scan").innerHTML = '<div class="mq-loading"></div><span>The server is looking for Jellyfin…</span>';
+    const r = await call("server_detect", ss.url);
+    const found = (r && r.found) || [];
+    $("#ss-found").innerHTML = found.map((f) => `<button type="button" class="srv" data-url="${esc(f.url)}"><i class="dot ok"></i><b>${esc(f.name || "Jellyfin")}</b>` +
+      `<span class="sub">${esc([f.url.replace(/^https?:\/\//, ""), f.version ? "Jellyfin " + f.version : "", f.how || ""].filter(Boolean).join(" · "))}</span><span class="open">Use</span></button>`).join("");
+    $$("#ss-found .srv").forEach((b) => b.onclick = () => {
+      $$("#ss-found .srv").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      $("#ss-jf-url").value = b.dataset.url;
+    });
+    if (found.length) { $("#ss-found .srv").click(); $("#ss-url-label").textContent = "Or another address"; }
+    $("#ss-scan").innerHTML = found.length ? `<span>The server found ${found.length === 1 ? "Jellyfin" : found.length + " Jellyfin servers"}.</span>` : "<span>The server didn't find Jellyfin by itself. Type its address below.</span>";
+    const tried = (r && r.tried) || [];
+    $("#ss-tried").innerHTML = found.length ? "" : tried.map((x) => `<li>${esc(x.url.replace(/^https?:\/\//, ""))}: ${esc(x.text || x.result)}</li>`).join("");
+    $("#ss-tried").hidden = !!found.length || !tried.length;
+  }
+  $$("#ss-method .mq-seg-b").forEach((b) => b.onclick = () => {
+    ss.method = b.dataset.m;
+    $$("#ss-method .mq-seg-b").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    $("#ss-signin").hidden = ss.method !== "signin"; $("#ss-signin-help").hidden = ss.method !== "signin"; $("#ss-keybox").hidden = ss.method !== "key";
+  });
+  $("#ss-cancel").onclick = () => { ss.url = ""; location.hash = ""; };
+  $("#ss-go").onclick = async () => {
+    const out = $("#ss-result"), go = $("#ss-go");
+    go.disabled = true;
+    try {
+      if (ss.step === "jellyfin") {
+        result(out, "", ss.method === "signin" ? "Signing in to Jellyfin from the server…" : "Checking the key…");
+        const r = await call("server_jellyfin", ss.url, { url: $("#ss-jf-url").value.trim(), method: ss.method, username: $("#ss-user").value.trim(),
+          password: $("#ss-pass-jf").value, api_key: $("#ss-key").value.trim(), public_url: $("#ss-public").value.trim() });
+        if (!r.ok) return result(out, "bad", r.error);
+        $("#ss-pass-jf").value = ""; $("#ss-key").value = "";
+        ss.done.jellyfin = (r.name || "Jellyfin") + (r.url ? " · " + host(r.url) : "");
+        ssStep("password");
+      } else if (ss.step === "password") {
+        result(out, "", "Saving…");
+        const r = await call("server_password", ss.url, $("#ss-pass").value, false);
+        if (!r.ok) return result(out, "bad", r.error);
+        $("#ss-pass").value = ""; ss.done.password = true;
+        ssStep("discord");
+      } else if (ss.step === "discord") {
+        // Finish setup, then the console's Discord page walks through the bot step by step.
+        const s = await call("server_discord", ss.url, {}, true);
+        if (!s.ok) return result(out, "bad", s.error);
+        result(out, "", "Opening your server…");
+        const r = await call("server_finish", ss.url, "/discord");
+        if (!r.ok) return result(out, "bad", r.error);
+      } else if (ss.step === "finish") {
+        result(out, "", "Opening your server…");
+        const r = await call("server_finish", ss.url);
+        if (!r.ok) return result(out, "bad", r.error);
+      }
+    } catch (e) { result(out, "bad", e.message || String(e)); }
+    finally { go.disabled = false; }
+  };
+  $("#ss-skip").onclick = async () => {
+    const out = $("#ss-result");
+    if (ss.step === "discord") return ssDiscordSkip(out);
+    const r = await call("server_password", ss.url, "", true);
+    if (!r.ok) return result(out, "bad", r.error);
+    ssStep("discord");
+  };
+  $("#s-srvsetup").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); $("#ss-go").click(); } });
+
+  // ------------------------------------------------------------ app frame
+  let page = "connection", connTab = null, timers = [];
+  function openPage(name) {
+    page = name;
+    showScreen("frame");
+    $$(".page").forEach((p) => p.classList.toggle("on", p.id === "p-" + name));
+    $$(".side .mq-nav-item").forEach((a) => { if (a.dataset.page === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    timers.forEach(clearInterval); timers = [];
+    fillSide();
+    $("#savebar").hidden = name !== "connection";
+    result($("#save-result"));
+    if (name === "connection") fillConnection();
+    if (name === "discord") { fillLocal(); fillDiscord(); }
+    if (name === "access") openAccess();
+    if (name === "general") fillGeneral();
+    refreshUpdate();
+    timers.push(setInterval(refreshUpdate, 30000));
+    timers.push(setInterval(async () => { await refreshState(); fillSide(); }, 10000));
+    $("#main").scrollTop = 0;
+  }
+  $$(".side .mq-nav-item").forEach((a) => a.onclick = () => { location.hash = a.dataset.page; });
+  function fillSide() {
+    const L = S.local;
+    let dot = "off", title = "", addr = "";
+    if (S.mode === "local") {
+      dot = L.running ? "ok" : "crit"; title = L.running ? "Running on this PC" : "Not running";
+      addr = L.running ? host(L.url).replace("127.0.0.1", "localhost") + (L.lan && L.lan_urls.length ? "\n" + host(L.lan_urls[0]) : "") : "";
+    } else if (S.watch && S.watch.up === false) { dot = "warn"; title = "Reconnecting"; addr = host(S.remote_url); }
+    else { dot = "ok"; title = "On your server"; addr = host(S.remote_url); }
+    $("#side-dot").className = "dot " + dot;
+    $("#side-title").textContent = title;
+    $("#side-addr").textContent = addr;
+    $("#side-open").textContent = S.mode === "local" && !L.running ? "Start Marquee" : "Open Marquee";
+    $("#side-version").textContent = "v" + S.version;
+  }
+  const openCurrent = async () => { const r = await call("open_current"); if (r && r.starting) location.hash = "starting"; };
+  $("#side-open").onclick = openCurrent;
+  $("#ra-start").onclick = openCurrent;
+  $("#side-quit").onclick = () => call("quit");
+
+  // Connection: Jellyfin and console access for this PC; the server address in server mode.
+  // The other way is one button at the bottom.
+  let scannedHere = false;
+  function fillConnection() {
+    connTab = connTab || S.mode || "local";
+    scannedHere = false;
+    $("#conn-jf-slot").replaceChildren($("#jf-group"));
+    $("#conn-rm-slot").replaceChildren($("#rm-group"));
+    fillLocal(); fillRemote();
+    setMethod(S.local.has_key ? "key" : "signin");
+    setTab(connTab);
+  }
+  function setTab(t) {
+    connTab = t;
+    const L = S.local, local = t === "local";
+    $("#conn-local").hidden = !local; $("#conn-remote").hidden = local;
+    if (!local && !scannedHere) { scannedHere = true; fillFound((url) => { $("#rm-url").value = url; dirty(); }); }
+    $("#conn-lead").textContent = local ? "Your Jellyfin server, and who can open Marquee's console." : "The Marquee server this window opens.";
+    $("#sw-title").textContent = local ? "Marquee on a server" : "Marquee on this PC";
+    $("#sw-text").textContent = local
+      ? "If you run Marquee in Docker on an always-on server, this window can open that one instead."
+      : "Run Marquee and its bot right here instead, with your Jellyfin.";
+    $("#sw-go").textContent = local
+      ? (S.mode === "local" ? "Use a Marquee server instead" : "Back to the server")
+      : (S.mode === "remote" ? "Run Marquee on this PC instead" : "Back to this PC");
+    const note = $("#sw-note");
+    note.hidden = !(local ? S.mode === "remote" : S.mode === "local" && L.running);
+    note.textContent = local ? "Starting Marquee here stops this window opening " + host(S.remote_url) + "." : "Marquee on this PC and its bot stop when you switch. Its data stays.";
+    $("#save-go").textContent = local
+      ? (S.mode === "local" ? (L.running ? "Save changes" : "Save and start") : "Switch and start")
+      : (S.mode === "remote" ? "Save and reconnect" : "Switch to this server");
+    result($("#save-result"));
+    dirty();
+  }
+  $("#sw-go").onclick = () => setTab(connTab === "local" ? "remote" : "local");
+  $("#save-go").onclick = () => (page === "connection" && connTab === "remote") ? connect($("#save-result"))
+    : (page === "discord" && dcRemote) ? saveRemoteDiscord($("#save-result")) : startLocal($("#save-result"));
+  async function saveRemoteDiscord(out) {
+    result(out, "", "Saving on the server…");
+    const form = { guild_id: $("#dc-guild").value.trim() };
+    if (clearToken) form.clear_token = true; else if ($("#dc-token").value.trim()) form.token = $("#dc-token").value.trim();
+    const r = await call("server_discord_save", form);
+    if (!r.ok) return result(out, "bad", r.error);
+    clearToken = false; $("#dc-token").value = "";
+    await fillDiscord();
+    result(out, "ok", r.restarted ? "Saved. The bot restarted with it." : "Saved.");
+  }
+
+  // Save stays off until something changes (switching, or starting a stopped Marquee, is always allowed).
+  const formValues = () => JSON.stringify([method, clearToken, ...$$("#jf-group input, #rm-group input, #p-connection input, #p-discord input")
+    .map((i) => i.type === "radio" || i.type === "checkbox" ? i.checked : i.value)]);
+  let saved = "";
+  const snapshot = () => { saved = formValues(); dirty(); };
+  function dirty() {
+    if (page !== "connection" || !S || !S.mode) return;
+    const changed = formValues() !== saved;
+    const tab = page === "discord" ? "local" : connTab;
+    const sameMode = tab === S.mode && (tab === "remote" || S.local.running);
+    $("#save-go").disabled = sameMode && !changed;
+    if (page === "discord") $("#save-go").textContent = S.local.running ? "Save changes" : "Save and start";
+    if (!$("#save-result").classList.contains("bad")) result($("#save-result"), "", sameMode && changed ? "Unsaved changes" : "");
+  }
+  ["input", "change"].forEach((ev) => document.addEventListener(ev, (e) => { if (e.target.closest("#s-frame")) dirty(); }));
+
+  // General
+  function fillGeneral() {
+    $("#set-autostart").checked = !!S.start_with_windows;
+    $("#auto-state").textContent = S.start_with_windows ? "On" : "Off";
+    $("#set-data").textContent = S.local.data_dir;
+    $("#set-notify").checked = S.notify !== false;
+    $("#notify-state").textContent = S.notify !== false ? "On" : "Off";
+    $("#close-what").innerHTML = S.mode === "local"
+      ? '<i class="dot ok"></i>Hides Marquee to the tray, so the bot stays online. Quit from the tray icon.'
+      : '<i class="dot off"></i>Closes Marquee. Nothing runs on this PC while it opens a server.';
+  }
+  $("#set-autostart").onchange = async (e) => { e.target.checked = await call("set_start_with_windows", e.target.checked); $("#auto-state").textContent = e.target.checked ? "On" : "Off"; };
+  $("#set-notify").onchange = async (e) => { e.target.checked = await call("set_notify", e.target.checked); $("#notify-state").textContent = e.target.checked ? "On" : "Off"; };
+  $("#set-folder").onclick = () => call("open_data_folder");
+  $("#set-log").onclick = () => call("open_log");
+  $("#set-quit").onclick = () => call("quit");
+
+  // ---------------------------------------------------------------- updates
+  let U = null, uFast = null;
+  async function refreshUpdate() {
+    try { U = await call("update_status"); } catch (e) { return; }
+    renderUpdate();
+    const busy = ["checking", "downloading", "verifying", "installing"].includes(U.state);
+    if (busy && !uFast) uFast = setInterval(refreshUpdate, 700);
+    if (!busy && uFast) { clearInterval(uFast); uFast = null; }
+  }
+  function renderUpdate() {
+    if (!U) return;
+    const has = !!U.version, busy = ["downloading", "verifying", "installing"].includes(U.state);
+    $("#nav-upd").hidden = !(has && !U.dismissed);
+    $("#upd-strip").hidden = !(has && !U.dismissed && page !== "updates" && !busy);
+    $("#strip-ver").textContent = "Marquee " + (U.version || "");
+    if (page !== "updates") return;
+    $("#u-cur").textContent = U.current;
+    const chip = $("#u-chip"), line = $("#u-line");
+    chip.hidden = false;
+    if (!U.enabled) {
+      chip.className = "mq-chip chip-off"; chip.textContent = "Checks off";
+      line.innerHTML = '<i class="dot off"></i>Update checks are off in this build.';
+      $("#u-check-row").hidden = true;
+    } else {
+      $("#u-check-row").hidden = false;
+      $("#u-check").disabled = U.state === "checking" || busy;
+      if (U.state === "checking") { chip.className = "mq-chip chip-off"; chip.textContent = "Checking"; line.innerHTML = '<i class="dot sig"></i>Asking GitHub…'; }
+      else if (has) { chip.className = "mq-chip mq-chip--signal"; chip.textContent = "Update available"; line.innerHTML = `<i class="dot sig"></i>Checked ${esc(ago(U.checked))}`; }
+      else if (U.state === "error") { chip.className = "mq-chip mq-chip--crit"; chip.textContent = "Couldn't check"; line.innerHTML = `<i class="dot crit"></i>${esc(U.error)}`; }
+      else { chip.className = "mq-chip mq-chip--ok"; chip.textContent = "Up to date"; line.innerHTML = `<i class="dot ok"></i>${U.checked ? "Checked " + esc(ago(U.checked)) : "Not checked yet"}`; }
+    }
+    $("#u-new").hidden = !has;
+    if (has) {
+      $("#u-new-ver").textContent = U.version;
+      $("#u-new-meta").textContent = [U.published ? "Released " + date(U.published) : "", U.size ? mb(U.size) : ""].filter(Boolean).join(" · ");
+      $("#u-notes").textContent = U.notes || "No release notes.";
+      $("#u-prog").hidden = !busy;
+      if (busy) {
+        const pct = U.size ? Math.min(100, Math.round(100 * (U.done || 0) / U.size)) : 0;
+        $("#u-fill").style.setProperty("--value", (U.state === "downloading" ? pct : 100) + "%");
+        $("#u-prog-text").textContent = U.state === "downloading" ? "Downloading from GitHub" : U.state === "verifying" ? "Checking the download" : "Closing Marquee to install";
+        $("#u-prog-num").textContent = U.state === "downloading" ? `${mb(U.done || 0)} of ${mb(U.size || 0)}` : "";
+      }
+      $("#u-install").hidden = busy || !U.can_install;
+      $("#u-browser").hidden = busy;
+      $("#u-later").hidden = busy || U.dismissed;
+      $("#u-cancel").hidden = U.state !== "downloading";
+      $("#u-new-sub").textContent = U.can_install
+        ? "Setup closes Marquee, updates it and opens it again. The bot is offline for about a minute."
+        : "This copy of Marquee runs without installing, so get the new version from GitHub.";
+      result($("#u-result"), U.state === "error" ? "bad" : "", U.state === "error" ? U.error : U.state === "installing" ? "Marquee closes now and opens again when Setup finishes." : "");
+    }
+    $("#u-about").innerHTML = `<dt>Version</dt><dd class="mono">${esc(U.current)}</dd>` +
+      (U.repo ? `<dt>Source</dt><dd><a data-open="https://github.com/${esc(U.repo)}">github.com/${esc(U.repo)}</a></dd><dt>Problems</dt><dd><a data-open="https://github.com/${esc(U.repo)}/issues">Report one on GitHub</a></dd>` : "") +
+      `<dt>Made by</dt><dd class="maker"><img src="/shell/desync/desync_wordmark_white.png" alt="Desync Studios" height="52"><span>Desync Studios</span></dd>` +
+      `<dt>Licence</dt><dd><a data-open="https://polyformproject.org/licenses/strict/1.0.0">Source available, under PolyForm Strict 1.0.0</a></dd>` +
+      `<dt>Built with</dt><dd>Python, pywebview, pystray (LGPL v3), Uvicorn, discord.py, Pillow and httpx. Fonts: Geist, Geist Mono and Instrument Serif (SIL Open Font License). <a data-notices>Notices and licence texts</a></dd>` +
+      `<dt>Data</dt><dd class="mono">${esc(S.local.data_dir)}</dd>`;
+    wireLinks($("#u-about"));
+    $$("[data-notices]", $("#u-about")).forEach((a) => a.onclick = (e) => { e.preventDefault(); call("open_notices"); });
+  }
+  $("#u-check").onclick = async () => { $("#u-check").disabled = true; U = await call("check_updates"); renderUpdate(); $("#u-check").disabled = false; };
+  $("#u-install").onclick = async () => {
+    const ok = await ask(`Install Marquee ${U.version}?`,
+      `<p>Marquee downloads the update${U.size ? " (" + mb(U.size) + ")" : ""} from GitHub, closes, installs it and opens again.</p><p>The Discord bot is offline for about a minute.</p>`, "Install and restart");
+    if (!ok) return;
+    const r = await call("install_update");
+    if (!r.ok) { result($("#u-result"), "bad", r.error); return; }
+    refreshUpdate();
+  };
+  $("#u-browser").onclick = () => call("download_update_in_browser");
+  $("#u-later").onclick = async () => { U = await call("dismiss_update"); renderUpdate(); };
+  $("#u-cancel").onclick = async () => { await call("cancel_update"); refreshUpdate(); };
+  $("#strip-see").onclick = () => { location.hash = "updates"; };
+  $("#strip-later").onclick = async () => { U = await call("dismiss_update"); renderUpdate(); };
+
+  // ----------------------------------------------------------- remote access
+  let R = null, cfEditing = false;
+  const CHIP = { off: ["Off", "chip-off"], waiting: ["Waiting for Marquee", "chip-off"], downloading: ["Getting cloudflared", "mq-chip--signal"],
+    connecting: ["Connecting", "mq-chip--signal"], connected: ["Connected", "mq-chip--ok"], problem: ["Needs a look", "mq-chip--crit"],
+    not_installed: ["Not installed", "chip-off"], stopped: ["Not running", "chip-off"], needs_login: ["Signed out", "mq-chip--warn"],
+    needs_approval: ["Waiting for approval", "mq-chip--warn"], running: ["Ready", "chip-off"], shared: ["Sharing", "mq-chip--ok"], error: ["Needs a look", "mq-chip--crit"] };
+  const chip = (el, key) => { const c = CHIP[key] || [key, "chip-off"]; el.className = "mq-chip " + c[1]; el.textContent = c[0]; };
+  async function openAccess() {
+    cfEditing = false;
+    $("#cf-token").value = ""; $("#ra-pw-in").value = "";
+    result($("#cf-result")); result($("#ra-pw-result"));
+    await refreshAccess();
+    timers.push(setInterval(() => { if (page === "access") refreshAccess(); }, 2500));
+  }
+  async function refreshAccess() {
+    try { R = await call("remote_status"); } catch (e) { return; }
+    const local = S && S.mode === "local";
+    $("#ra-notrunning").hidden = R.running && local;
+    $("#ra-notrunning-text").textContent = local ? "Remote access works while Marquee runs here."
+      : "Remote access here is for Marquee running on this PC. For Marquee on a server, set it up on the server.";
+    $("#ra-start").hidden = !local || R.running;
+    $("#ra-pw").hidden = R.password || !R.running;
+    renderCloudflare(R.cloudflare);
+    renderTailscale(R.tailscale);
+  }
+  function renderCloudflare(cf) {
+    chip($("#cf-chip"), cf.state);
+    $("#cf-service").textContent = "localhost:" + R.configured_port;
+    if (document.activeElement !== $("#cf-host") && !$("#cf-host").value) $("#cf-host").value = cf.hostname || "";
+    $("#cf-token").placeholder = cf.has_token ? "Saved. Paste a new one to replace it." : "Paste the install command or the token";
+    let live = "";
+    if (cf.state === "downloading") {
+      const d = cf.download || {};
+      live = `<div class="live"><span class="grow">${d.state === "checking" ? "Checking Cloudflare's signature on cloudflared…" : `Downloading cloudflared from Cloudflare… <span class="mono">${d.percent || 0}%</span>`}</span></div>`;
+    } else if (cf.state === "connected") {
+      const url = cf.hostname ? "https://" + cf.hostname : "";
+      live = url ? `<div class="live"><i class="dot ok"></i><span class="grow mono">${esc(url)}</span>${copyBtns(url)}</div>${APP_ADDRESS}`
+        : `<div class="live"><span class="grow">The tunnel is connected. Enter your address so Marquee can check it reaches here.</span></div>`;
+      if (cf.route && cf.route.reaches === false) live += `<p class="warn-t">${esc(cf.route.why)}</p>`;
+      if (R.port_moved) live += `<p class="warn-t">Marquee is on port ${R.port} right now because ${R.configured_port} was taken, so the tunnel can't reach it. Free port ${R.configured_port}, or point the tunnel at localhost:${R.port}.</p>`;
+    } else if (cf.state === "connecting") {
+      live = `<div class="live"><i class="dot sig"></i><span class="grow">Connecting to Cloudflare…</span></div>`;
+    } else if (cf.state === "waiting") {
+      live = `<div class="live"><i class="dot off"></i><span class="grow">Switched on. It connects whenever Marquee runs on this PC.</span></div>`;
+    } else if (cf.state === "problem") {
+      live = `<p class="bad">${esc(cf.problem || "The tunnel stopped.")}</p>`;
+    }
+    $("#cf-live").innerHTML = live;
+    $("#cf-live").hidden = !live;
+    wireLinks($("#cf-live"));
+    const on = cf.enabled, showForm = !on || cfEditing || cf.state === "problem";
+    $("#cf-form").hidden = !showForm;
+    $("#cf-go").hidden = !showForm;
+    $("#cf-go").textContent = on ? "Save and reconnect" : "Turn on";
+    $("#cf-off").hidden = !on;
+    $("#cf-edit").hidden = !on || showForm;
+    $("#cf-forget").hidden = !cf.has_token || on;
+  }
+  function renderTailscale(ts) {
+    const st = ts.state;
+    chip($("#ts-chip"), ts.enabled && ts.url ? "shared" : st);
+    let h = "";
+    if (st === "not_installed") {
+      h = `<div class="live"><span class="grow">Tailscale isn't on this PC. Install it, sign in, then come back here.</span><button class="mq-btn mq-btn--sm" data-open="https://tailscale.com/download/windows">Get Tailscale</button></div>`;
+    } else if (st === "needs_login" || st === "stopped" || st === "needs_approval" || st === "starting") {
+      const what = st === "needs_login" ? "Tailscale is installed but signed out. Open it from the tray and sign in."
+        : st === "needs_approval" ? "This PC is waiting for approval in your Tailscale admin console."
+        : "Tailscale is installed but not running. Start it from the Start menu.";
+      h = `<div class="live"><span class="grow">${what}</span><button class="mq-btn mq-btn--sm" id="ts-again">Check again</button></div>`;
+    } else if (st === "running") {
+      h = `<div class="stline">This PC on your tailnet<span class="mono">${esc(ts.dns || ts.ip)}</span></div>
+        <label class="mq-switch"><input type="checkbox" role="switch" id="ts-share"${ts.enabled ? " checked" : ""}${R.running ? "" : " disabled"}><span class="mq-switch-track"></span>Share Marquee on my tailnet</label>`;
+      if (ts.enabled && ts.url) {
+        h += `<div class="live"><i class="dot ok"></i><span class="grow mono">${esc(ts.url)}</span>${copyBtns(ts.url)}</div>${APP_ADDRESS}`;
+        if (!ts.served_https) h += `<p class="help">HTTPS is off for your tailnet, so the address is http:// (Tailscale still encrypts it). Turn on HTTPS certificates in the Tailscale admin console to get https://.</p>`;
+      }
+      h += `<p class="help">On your phone, install Tailscale and sign in with the same account.</p>`;
+    } else {
+      h = `<p class="bad">${esc(ts.message || "Tailscale didn't answer.")}</p>`;
+    }
+    if (ts.error) h += `<p class="bad">${esc(ts.error)}${ts.link ? ` <a data-open="${esc(ts.link)}">Open the link</a>` : ""}</p>`;
+    $("#ts-body").innerHTML = h;
+    wireLinks($("#ts-body"));
+    const again = $("#ts-again"); if (again) again.onclick = refreshAccess;
+    const sw = $("#ts-share");
+    if (sw) sw.onchange = async () => {
+      sw.disabled = true;
+      const r = await call(sw.checked ? "tailscale_on" : "tailscale_off");
+      if (!r.ok) sw.checked = !sw.checked;
+      await refreshAccess();
+    };
+  }
+  $("#ra-pw-go").onclick = async () => {
+    result($("#ra-pw-result"), "", "Saving…");
+    const r = await call("set_password", $("#ra-pw-in").value);
+    if (!r.ok) { result($("#ra-pw-result"), "bad", r.error); return; }
+    $("#ra-pw-in").value = "";
+    result($("#ra-pw-result"), "ok", "Password set.");
+    refreshAccess();
+  };
+  $("#cf-go").onclick = async () => {
+    result($("#cf-result"), "", "Saving…");
+    const r = await call("cloudflare_on", $("#cf-token").value, $("#cf-host").value);
+    if (!r.ok) { result($("#cf-result"), "bad", r.error); return; }
+    result($("#cf-result")); $("#cf-token").value = ""; cfEditing = false;
+    refreshAccess();
+  };
+  $("#cf-off").onclick = async () => { await call("cloudflare_off", false); cfEditing = false; refreshAccess(); };
+  $("#cf-edit").onclick = () => { cfEditing = true; renderCloudflare(R.cloudflare); };
+  $("#cf-forget").onclick = async () => { await call("cloudflare_off", true); $("#cf-host").value = ""; refreshAccess(); };
+
+  // -------------------------------------------------------- starting / errors
+  let polling = false;
+  const TIPS = {
+    remote: ["Check the server is switched on and on the same network as this PC.", "Check the address and port: Docker's default port is 8099.",
+      "If the server's address changed, update it in Settings → Connection."],
+    server_old: ["If it runs in Docker: in Portainer, open Marquee's stack and choose Update the stack, with Re-pull image on.",
+      "Then come back here and choose Try again."],
+    local: ["Try again: a port or a file another program held may be free now.", "If it stops the same way, the log has the whole story."],
+  };
+  async function tail() {
+    try {
+      const lines = await call("log_tail", 6);
+      $("#st-log-tail").innerHTML = (lines || []).map((l) => `<div class="ln${/ERROR|Traceback|Exception/.test(l) ? " e" : ""}">${esc(l)}</div>`).join("");
+      $("#st-log-tail").hidden = !(lines && lines.length);
+    } catch (e) { $("#st-log-tail").hidden = true; }
+  }
+  async function startBoot() {
+    if (polling) return;
+    polling = true;
+    const remote = S && S.mode === "remote";
+    $("#st-err").hidden = true; $("#st-actions").hidden = true; $("#st-tips").hidden = true; $("#st-bar").hidden = false;
+    $("#st-now").hidden = true; $("#st-retry").hidden = false;
+    let since = 0;
+    $("#st-title").textContent = remote ? "Connecting" : "Starting Marquee";
+    $("#st-msg").hidden = false;
+    $("#st-msg").textContent = remote ? "Checking the server answers." : "The console and the Discord bot are getting ready.";
+    const t0 = performance.now();
+    const tick = setInterval(() => {
+      $("#st-elapsed").textContent = since ? Math.max(0, Math.round(Date.now() / 1000 - since)) + " s" : ((performance.now() - t0) / 1000).toFixed(1) + " s";
+    }, 100);
+    try {
+      for (let i = 0; location.hash === "#starting"; i++) {
+        const st = await call("status");
+        if (st.title) $("#st-title").textContent = st.title.replace(/…$/, "");
+        if (st.phase === "setup" && st.url) {
+          // A saved server that needs its first-run setup: the app's own setup screens.
+          polling = false; clearInterval(tick);
+          return openServerSetup(st.url, st.name);
+        }
+        if (st.phase === "reconnecting") {
+          // The server went away (restart, network): keep trying, go back in by itself.
+          since = st.since || since;
+          $("#st-msg").textContent = st.message + (st.attempts ? ` Tried ${st.attempts} time${st.attempts === 1 ? "" : "s"} so far.` : "");
+          $("#st-actions").hidden = false; $("#st-now").hidden = false; $("#st-retry").hidden = true; $("#st-log").hidden = true;
+          if (Date.now() / 1000 - since > 15 && $("#st-tips").hidden) {
+            $("#st-tips").innerHTML = TIPS.remote.map((x) => `<li>${esc(x)}</li>`).join(""); $("#st-tips").hidden = false;
+          }
+          await new Promise((r) => setTimeout(r, 1000));
+          continue;
+        }
+        since = 0; $("#st-now").hidden = true; $("#st-retry").hidden = false;
+        if (!remote && i % 3 === 0) tail();
+        if (st.phase === "error") {
+          $("#st-bar").hidden = true; $("#st-msg").hidden = true;
+          $("#st-err").hidden = false; $("#st-err").textContent = st.message;
+          const tips = TIPS[st.kind] || TIPS.local;
+          $("#st-tips").innerHTML = tips.map((t) => `<li>${esc(t)}</li>`).join(""); $("#st-tips").hidden = false;
+          $("#st-actions").hidden = false;
+          $("#st-log").hidden = st.kind !== "local";
+          if (st.kind !== "local") $("#st-log-tail").hidden = true; else await tail();
+          break;
+        }
+        const secs = (performance.now() - t0) / 1000;
+        $("#st-msg").textContent = secs > 20 && !remote
+          ? "Still starting. The first start can take a minute while Marquee sets up its database."
+          : (st.message || $("#st-msg").textContent);
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    } catch (e) { /* the window is moving on to Marquee */ }
+    clearInterval(tick);
+    polling = false;
+  }
+  $("#st-log").onclick = () => call("open_log");
+  $("#st-now").onclick = () => call("reconnect_now");
+  $("#st-settings").onclick = () => { location.hash = "connection"; };
+  $("#st-retry").onclick = async () => { await call("open_current"); polling = false; startBoot(); };
+
+  // ----------------------------------------------------------------- start
+  let booted = false;
+  async function boot() {
+    if (booted) return;
+    booted = true;
+    api = window.pywebview && window.pywebview.api;
+    if (!api) { $("#nobridge").hidden = false; showScreen("welcome"); return; }
+    await refreshState();
+    route();
+  }
+  if (window.pywebview && window.pywebview.api) boot();
+  else {
+    window.addEventListener("pywebviewready", boot);
+    setTimeout(() => { if (!api) boot(); }, 2500);
+  }
+})();
+</script>
+</body>
+</html>

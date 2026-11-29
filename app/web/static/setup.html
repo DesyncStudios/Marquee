@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-theme="graphite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0B0C0F">
+<title>Set up Marquee</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=78">
+<link rel="stylesheet" href="/static/mix.css?v=78">
+<link rel="stylesheet" href="/static/setup.css?v=78">
+</head>
+<body>
+<noscript><p style="padding:24px">Marquee's setup needs JavaScript. Turn it on for this page, or set up from the Marquee desktop app.</p></noscript>
+
+<div class="setup" id="setup" hidden>
+  <aside class="s-left">
+    <div class="brandrow"><img class="mark" src="/static/img/marquee.svg?v=78" alt=""><span class="name">Marquee</span></div>
+    <div class="s-copy">
+      <div class="eyebrow" id="l-eyebrow">Set up</div>
+      <h1 id="l-title">Connect your Jellyfin server.</h1>
+      <p id="l-lead"></p>
+      <ol class="steps" id="l-steps" aria-label="Setup steps"></ol>
+      <div class="bars" id="l-bars" aria-hidden="true"><span></span><span></span><span></span></div>
+    </div>
+    <div class="s-foot"><span id="l-version">Marquee</span><span id="l-edition"></span></div>
+  </aside>
+  <main class="s-right">
+    <div class="s-pane" id="pane" aria-live="polite"><span class="busy">Looking for Jellyfin…</span></div>
+  </main>
+</div>
+
+<div class="refused" id="refused" hidden>
+  <div>
+    <div class="brandrow"><img class="mark" src="/static/img/marquee.svg?v=78" alt=""><span class="name">Marquee</span></div>
+    <h1>Finish setup on your network.</h1>
+    <p id="refused-why"></p>
+    <ol class="guide">
+      <li><span>On a phone or computer on the same network as the server, open <span class="code">http://&lt;the server's address&gt;:8099</span>.</span></li>
+      <li><span>Finish the three steps there. The password is the second one.</span></li>
+      <li><span>Then this address works too, with the password.</span></li>
+    </ol>
+    <p class="help">Using a reverse proxy at home? Open the server's own address once. Setup closes for good when it's done.</p>
+  </div>
+</div>
+
+<script src="/static/setup.js?v=78"></script>
+</body>
+</html>

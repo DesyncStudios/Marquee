@@ -1,0 +1,22 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+data/
+*.db
+.git/
+.gitignore
+tests/
+README.md
+
+# Not part of the Docker image
+desktop/
+dist/
+branding/
+android/
+deploy/
+docs/
+tools/
+.github/
+.gitattributes

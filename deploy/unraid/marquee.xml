@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<!-- Unraid Community Applications template for Marquee, by Desync Studios. -->
+<Container version="2">
+  <Name>Marquee</Name>
+  <Repository>ghcr.io/desyncstudios/marquee:latest</Repository>
+  <Registry>https://github.com/DesyncStudios/marquee/pkgs/container/marquee</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/DesyncStudios/marquee/issues</Support>
+  <Project>https://github.com/DesyncStudios/marquee</Project>
+  <ReadMe>https://github.com/DesyncStudios/marquee/blob/main/docs/docker.md</ReadMe>
+  <Overview>A live admin console and Discord bot for your Jellyfin server: who is watching, play history and statistics, drive health, and now-playing cards in Discord.&#xD;
+&#xD;
+Install it on the server that runs Jellyfin, then open the Marquee app on a Windows PC on the same network: it finds this server and sets it up. Setup finds Jellyfin on its own, then asks for a password and offers the Discord bot. Nothing else needs filling in here. The WebUI link shows where to get the app.&#xD;
+&#xD;
+Made by Desync Studios. Free to use; source-available under the PolyForm Strict License 1.0.0.</Overview>
+  <Category>MediaServer:Video Tools: Status:Stable</Category>
+  <WebUI>http://[IP]:[PORT:8099]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/DesyncStudios/marquee/main/deploy/unraid/marquee.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/DesyncStudios/marquee/main/branding/png/icon-512.png</Icon>
+  <ExtraParams>--add-host=host.docker.internal:host-gateway</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires/>
+  <Config Name="Web UI port" Target="8099" Default="8099" Mode="tcp" Description="The port you open Marquee on." Type="Port" Display="always" Required="true" Mask="false">8099</Config>
+  <Config Name="Data" Target="/config" Default="/mnt/user/appdata/marquee" Mode="rw" Description="Marquee's database, backups and uploads." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/marquee</Config>
+  <Config Name="Media" Target="/media" Default="/mnt/user/" Mode="ro" Description="Your media share, read-only, so Marquee can show how full the drives are." Type="Path" Display="always" Required="false" Mask="false">/mnt/user/</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="The user Marquee runs as. 99 is Unraid's 'nobody', which owns appdata." Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="The group Marquee runs as. 100 is Unraid's 'users'." Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+  <Config Name="Time zone" Target="TZ" Default="Etc/UTC" Mode="" Description="Your time zone, like Europe/Berlin or America/Chicago, for clock times in Discord and Statistics." Type="Variable" Display="advanced" Required="false" Mask="false">Etc/UTC</Config>
+  <Config Name="Discord bot token" Target="DISCORD_TOKEN" Default="" Mode="" Description="Optional. Your Discord bot's token, instead of pasting it in the Marquee app (see docs/discord-bot.md). When it's set, it wins over the app. Leave it empty to use the app." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+</Container>

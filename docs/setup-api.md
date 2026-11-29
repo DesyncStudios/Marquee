@@ -1,0 +1,758 @@
+# Marquee setup, discovery and app API
+
+Marquee runs wherever Jellyfin runs, and people only touch the Marquee app:
+
+- **Jellyfin on the same PC:** the Windows app runs Marquee inside itself.
+- **Jellyfin on a separate server or NAS:** Marquee runs there in Docker, added
+  once. The app finds it on the network and sets it up.
+
+Either way the app shows **its own screens** and asks Marquee only for data.
+This document is the part of that API made for the apps: finding servers,
+first-run setup, the app's token, the tray's alerts and the Discord bot. Every
+other `/api` call the console makes works the same way with the app's token
+(see [A token for the app](#a-token-for-the-app)). The Android app uses the
+same API.
+
+Contract version `api: 1` (see [The `api` number](#the-api-number)). Every
+path is under the server's address, for example `http://192.168.1.50:8099`.
+The same calls work on the Marquee that runs inside the Windows app.
+
+**The server never needs to send console pages to an app.** It still serves
+them, for the Android app's in-app pages, behind a gate on the user agent:
+
+- A request whose `User-Agent` contains `MarqueeDesktop/` (the Windows app) or
+  `MarqueeAndroid/` (the Android app) gets the console.
+- Anything else asking for a console page (`/`, `/settings`, `/login`,
+  `/setup` ...) gets a "Marquee opens in its app" page. It comes with HTTP 200
+  and the header `X-Marquee-Page: get-app`.
+
+This is a front door, not a lock: a user agent is easy to fake, and the
+password stays the real protection. Everything under `/api` is the same for
+every client.
+
+- [Errors](#errors)
+- [Finding Marquee servers](#finding-marquee-servers), and [the `api` number](#the-api-number)
+- [First-run setup](#first-run-setup)
+- [A token for the app](#a-token-for-the-app)
+- [Alerts for the tray](#alerts-for-the-tray)
+- [Discord bot settings](#discord-bot-settings)
+- [The Discord page](#the-discord-page)
+- [Rules for clients](#rules-for-clients)
+- [Changes from the Desktop session's proposal](#changes-from-the-desktop-sessions-proposal)
+
+---
+
+## Errors
+
+Every call in this document answers a refusal the same way, with a fitting
+HTTP status:
+
+```json
+{"ok": false, "code": "password", "error": "Use at least 10 characters.", "detail": "Use at least 10 characters."}
+```
+
+- `error` is one plain sentence that says what to do. Show it as it is.
+- `code` is for the client's logic (which field to highlight, which screen to show).
+- `detail` is the same sentence, for the console's own fetch helper.
+- Successful answers carry `"ok": true`.
+
+Statuses: `400` something to fix, `401` sign in first (or a wrong password),
+`403` setup refused for this client, `409` not now (setup done, claimed by
+another device, a step missing, a value the container sets), `415` not JSON.
+
+---
+
+## Finding Marquee servers
+
+### `GET /api/identity`
+
+Says that this is a Marquee and nothing else. No sign-in, no data or
+settings, `Access-Control-Allow-Origin: *`, and it answers even when Jellyfin
+is down.
+
+```json
+{
+  "app": "marquee",
+  "name": "Home server",
+  "version": "1.0.0",
+  "api": 1,
+  "id": "5c9660a1e389cce3",
+  "setup_needed": false,
+  "setup_done": true,
+  "password": true,
+  "edition": "docker"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `app` | Always `"marquee"`. Anything else on port 8099 isn't Marquee. |
+| `name` | Jellyfin's server name once Jellyfin is connected, else `"Marquee"`. |
+| `version` | Marquee's version. |
+| `api` | This contract's version, a whole number. See [The `api` number](#the-api-number). |
+| `id` | A random id made on first start and kept in the database, so it survives restarts, image updates and a new IP address. Use it to recognise a server again and to list it once when it answers at several addresses. |
+| `setup_needed` | `true` on a fresh server: offer "Set it up" instead of "Open". (`setup_done` is the same, inverted.) |
+| `password` | `true` when the console asks for a password. |
+| `edition` | `docker`, `desktop` (inside the desktop app) or `python` (run from source). |
+
+`GET /api/healthz` (no sign-in, no outside calls) now also carries the same
+`id`, so a reconnect can confirm it reached the same server. Its
+`bot_configured` is `true` when a Discord bot token is set, so a client can say
+"not set up" rather than "offline". (`discord_shared` is gone with the shared
+bot.)
+
+### The `api` number
+
+`api` says which calls a server has, so an app knows what it can rely on.
+
+- **It goes up only when the apps need something new:** a call or field an
+  app depends on, or a change an older app would get wrong. Then the app can
+  tell a server that has it from one that doesn't.
+- **Additions an app can do without don't change it.** That means a new
+  optional field, a new call the apps don't use, or a page change.
+- **Nothing in this document is removed or changed incompatibly while `api`
+  only grows.**
+- **An app built for `api: N` works with any server that reports `N` or more.**
+  A server that reports less is older than the app. Say that it needs
+  updating, rather than guessing.
+- The number is the same in `/api/identity` and `GET /api/setup`.
+
+| `api` | Marquee | What it has |
+|---|---|---|
+| 1 | 1.0.0 | Everything in this document: identity and discovery, first-run setup, app tokens, the alerts feed, Discord bot settings. The app's token works on every console call. |
+
+### How the desktop app finds servers
+
+Docker's default bridge network doesn't pass multicast or broadcast, so a
+Marquee in Docker can't announce itself. The app looks for it:
+
+1. Take each private IPv4 network the PC is on, as the /24 around the PC's own
+   address. Skip VPN and virtual adapters (Hyper-V, WSL, VirtualBox, Docker Desktop).
+2. `GET http://<address>:8099/api/identity` on every host, about 64 at a time,
+   0.4 s to connect and 1 s overall. A /24 takes two to three seconds.
+3. Keep answers where `app` is `"marquee"`; list each `id` once.
+4. Also try the last known address and port, and `localhost`.
+5. A server whose address changed (DHCP) is found again by its `id`.
+
+8099 is the default port; keep a "Type the address" field for others.
+
+---
+
+## First-run setup
+
+A fresh Marquee (no Jellyfin key, no password, setup never finished) sends
+every console page to `/setup` in the apps. The Windows app runs these steps
+with the calls below, in this order (a Docker install is set up from there; a
+browser at `/setup` gets the "Marquee opens in its app" page):
+
+1. **Jellyfin.** Required.
+2. **Password** for the console. Recommended; can be skipped.
+3. **Discord bot.** Optional; can be skipped.
+4. **Finish.** Closes setup for good.
+
+Installs configured before this existed (a Jellyfin key or a password in the
+database, or Jellyfin variables in the container) count as set up and never
+see it. Inside the desktop app (`MARQUEE_DESKTOP=1`) setup is always done: the
+app runs its own first start.
+
+### Who may claim a fresh server
+
+The answer to "who may set up a fresh server", for both the web and the app:
+
+1. **Only a device on the same network, reaching Marquee directly.** Any
+   request that came through a proxy or tunnel, from a non-private address,
+   with a non-local Host name, or from another website is refused (table
+   below).
+2. **The first device to save a step owns setup.** Its first saving call
+   (`/jellyfin`, `/password`, `/discord` or `/finish`; not `detect` or `test`)
+   answers with a `setup_token` and, for browsers, an `mq_setup` cookie. Every
+   later saving call must carry it: the cookie, or the header
+   `X-Setup-Token: <setup_token>` from an app. Another device gets `409` with
+   code `claimed`: "Setup is under way on another device. Finish it there, or
+   restart Marquee to start over here (or wait 15 minutes)."
+   - The claim lapses after 15 minutes without a call, and a restart clears it.
+   - A call that fails gives a claim it just took back.
+3. **The password is step 2.** Once it's set, every setup call also needs the
+   normal sign-in (the session cookie the password step sets, or the app's
+   token), so from then on the server is protected the usual way.
+4. **`finish` closes setup for good:** every setup call answers `409`, code
+   `done`, from then on.
+
+**No setup code in the logs.** It was considered and left out. On a NAS,
+finding a container's log is harder for most people than the threat it
+guards against, and the rules above already cover the real risks: someone
+reaching setup from the internet or through a tunnel before the owner does,
+a web page driving setup through the owner's own browser, and two devices
+setting it up at once.
+
+| Refusal `code` (403) | When |
+|---|---|
+| `proxy` | Any forwarding header is present (`Forwarded`, `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Real-IP`, `CF-Connecting-IP`, `CF-Ray`, `CF-Visitor`, `True-Client-IP`, `Via`, `Tailscale-User-Login` and similar): a Cloudflare tunnel, a reverse proxy (even one at home) or Tailscale Serve. |
+| `public` | The client address isn't private, loopback or link-local: the internet through a port-forward, or a Tailscale `100.x` address. |
+| `host` | The `Host` header isn't an IP address, `localhost`, a one-word name (`tower`, `nas`) or a local name (`.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.localdomain`). Stops DNS rebinding. |
+| `origin` | A browser sent an `Origin` that isn't this same host (another website, or `null`). Apps send no `Origin`. |
+
+Someone behind a reverse proxy connects the app to the server's own address
+once (`http://<server>:8099`); after setup the proxy works as normal.
+
+### `GET /api/setup`
+
+Where setup stands. No sign-in, no secrets.
+
+```json
+{
+  "ok": true,
+  "done": false,
+  "allowed": true,
+  "refusal": null,
+  "claimed": true,
+  "mine": true,
+  "next": "password",
+  "steps": {
+    "jellyfin": {"done": true, "url": "http://jellyfin:8096", "public_url": "", "name": "Home server"},
+    "password": {"done": false, "set": false, "skipped": false, "min_length": 10},
+    "discord": {"done": false, "skipped": false, "has_token": false, "token_source": "", "editable": true,
+                "bot": {"state": "off", "user": null, "user_id": null, "guilds": 0, "error": "", "invite_url": null}}
+  },
+  "app": "marquee", "version": "1.0.0", "api": 1, "server_name": "Home server", "edition": "docker"
+}
+```
+
+- `allowed`: may **this** client run setup? When `false`, `refusal` is
+  `{"code", "message"}` to show.
+- `claimed` / `mine`: whether a device owns setup, and whether it's this one.
+- `next`: `jellyfin`, `password`, `discord` or `finish` (`null` once done).
+- `steps` is `null` once setup is done.
+- `steps.discord.editable` is `false` when the container's `DISCORD_TOKEN`
+  already sets the bot: the Discord step then needs no input (send `{}`).
+
+### `POST /api/setup/jellyfin/detect`
+
+Body `{}`. Saves nothing. Looks for Jellyfin from **the server's** point of
+view, all at once, each on port 8096, answering within about 3 seconds:
+
+1. `http://jellyfin:8096`: a container named `jellyfin` on the same Docker network.
+2. `http://<the Host this request used>:8096`: Jellyfin on the server Marquee is on.
+3. `http://host.docker.internal:8096`: this server, through Docker.
+4. `http://<Docker's network gateway>:8096`: this server again.
+5. `http://localhost:8096`, outside Docker only.
+
+An address already in Marquee's settings comes first, if it isn't the default.
+
+```json
+{
+  "ok": true,
+  "found": [
+    {"url": "http://jellyfin:8096", "result": "found", "id": "f3c1...", "name": "Home server",
+     "version": "10.11.5", "product": "Jellyfin Server", "server_type": "jellyfin",
+     "how": "a container named jellyfin on the same Docker network",
+     "also_at": ["http://192.168.1.50:8096"]}
+  ],
+  "tried": [
+    {"url": "http://jellyfin:8096", "how": "...", "result": "found", "text": "found"},
+    {"url": "http://host.docker.internal:8096", "how": "...", "result": "no_answer", "text": "nothing answered"}
+  ]
+}
+```
+
+Each Jellyfin is listed once (by its Jellyfin id) at the best address, with
+the others in `also_at`. `result` is `found`, `no_name` ("no such name on
+this network"), `no_answer` ("nothing answered") or `not_jellyfin` ("answered,
+but it isn't Jellyfin"); `text` says it in words for a "Marquee tried:" list.
+Marquee is for Jellyfin only: a server whose `ProductName` says Emby is
+`not_jellyfin` here, and `test` and `/api/setup/jellyfin` refuse it the same way.
+
+### `POST /api/setup/jellyfin/test`
+
+`{"url": "...", "api_key": "..."}` (`api_key` optional). Saves nothing.
+
+```json
+{"ok": true, "url": "http://192.168.1.50:8096", "name": "Home server", "version": "10.11.5",
+ "product": "Jellyfin Server", "key_ok": true}
+```
+
+`url` may be typed loosely (`192.168.1.50`, `192.168.1.50:8096`, or an address
+copied from Jellyfin's pages, `.../web/#/home`); without a port, `:8096` is
+tried too, and the answer's `url` is the one that worked. Errors (code
+`jellyfin`): "Nothing answered at ... Check that Jellyfin is running, and use
+the address you open it at in a browser, with :8096." / "Jellyfin turned that
+API key down. Copy it again from Dashboard, API Keys."
+
+### `POST /api/setup/jellyfin`
+
+Connects Jellyfin and saves it. Two ways, as in the desktop app's first start:
+
+```json
+{"url": "http://jellyfin:8096", "method": "signin", "username": "admin", "password": "...",
+ "public_url": "https://jellyfin.example.com"}
+```
+
+```json
+{"url": "http://192.168.1.50:8096", "method": "key", "api_key": "...", "public_url": ""}
+```
+
+- `signin` does what the desktop app's `jellyfin_sign_in` does: signs in
+  once, refuses an account that isn't an administrator, reuses the newest API
+  key named **Marquee** or makes one (`POST /Auth/Keys?app=Marquee`), then
+  signs that session out (`POST /Sessions/Logout`). The password is never
+  stored and the key is never sent back.
+- `public_url` (optional): where links in Discord point. Empty if Jellyfin is
+  only on your network.
+- Saving claims setup (see above).
+
+```json
+{"ok": true, "url": "http://jellyfin:8096", "name": "Home server", "version": "10.11.5",
+ "product": "Jellyfin Server", "public_url": "https://jellyfin.example.com",
+ "setup_token": "q3V...  (only on the call that claimed setup)"}
+```
+
+Errors (code `jellyfin` unless said): "Enter Jellyfin's address, like
+http://192.168.1.50:8096." (`url`) · "Jellyfin didn't accept that user name and
+password." · "That account isn't a Jellyfin administrator. Marquee needs an
+admin account once, to make its own key." · "Jellyfin didn't make an API key.
+Make one in Dashboard, API Keys, and paste it instead." · "Paste the API key."
+(`api_key`).
+
+Marquee starts its first library scan straight away. Calling this again
+replaces the connection (until `finish`).
+
+### `POST /api/setup/password`
+
+```json
+{"password": "a short phrase works", "device_name": "Marquee Desktop on DESK-PC"}
+```
+
+```json
+{"skip": true}
+```
+
+- At least 10 characters and not a common word; same rules as Settings
+  (code `password`: "Use at least 10 characters." / "That password is too easy
+  to guess. Try a short phrase.").
+- Signs this client in (the `mq_session` cookie). From now on every setup call
+  needs that sign-in, or an app token.
+- `device_name` (optional, for apps) also makes the app's own token, so it
+  needs no second call:
+
+```json
+{"ok": true, "password": true,
+ "device": {"id": 3, "name": "Marquee Desktop on DESK-PC", "token": "mqd_..."}}
+```
+
+- `skip` leaves the console open to anyone on the network, as Marquee was
+  before passwords existed. Settings, Security can add one later.
+
+### `POST /api/setup/discord`
+
+```json
+{"token": "...", "guild_id": "123456789012345678", "admins": "234567890123456789, 345678901234567890"}
+```
+
+```json
+{"skip": true}
+```
+
+- The token is checked with Discord first. One Discord turns down is a `400`
+  with code `bad_token`; one that doesn't look like a token, code `token`. If
+  Discord doesn't answer, it's saved anyway and the answer has a `note`.
+- `guild_id` (optional): the Discord server, so slash commands show at once.
+- `admins` (optional): Discord user IDs, a list or a comma-separated string.
+  Empty means anyone with Manage Server.
+- **IDs are strings.** Discord IDs don't fit in a JavaScript number.
+- The bot starts at once. The answer is the [Discord view](#get-apidiscordconfig)
+  plus `"ok": true`, after waiting up to 6 seconds for the bot to sign in, so
+  `bot.state` is usually `online` already. `bot.invite_url` adds the bot to a
+  server: show it next. `bot.user` is the bot's name.
+
+### `POST /api/setup/finish`
+
+Body `{}`. Needs Jellyfin, and the password step done or skipped. Closes
+setup for good.
+
+```json
+{"ok": true, "done": true, "password": true, "next": "/"}
+```
+
+A client may also do the password step here in one go
+(`{"password": "...", "device_name": "..."}` or `{"no_password": true}`), and
+`{"device_name": "..."}` alone makes an app token when a password exists.
+Errors: code `jellyfin` (409) "Connect Jellyfin first." · code `password` (409)
+"Set a password, or skip that step, first."
+
+---
+
+## A token for the app
+
+The app shows its own screens and makes every call with a token of its own.
+These two headers go on every call:
+
+```
+Authorization: Bearer mqd_...
+User-Agent: MarqueeDesktop/1.0.0 (Windows)
+```
+
+**The token works everywhere the `mq_session` cookie works, the same way.**
+It covers:
+- every `/api` call;
+- the live stream `GET /api/live/stream` (server-sent events);
+- posters through `/api/jfimg/...` and Discord uploads;
+- backup download and restore upload;
+- Seerr, Discord and Settings;
+- the static files, and the console pages.
+
+`x-api-token: <token>` is the same thing for scripts.
+
+**What the answers mean:**
+- **A good token:** `GET /api/auth/status` answers
+  `{"enabled": true, "authed": true, ...}`.
+- **A `401` means the token is no good** (removed, or ended by a password
+  change). Nothing else answers 401: a call that fails for another reason
+  answers with its own error (`400`, `404`, `409`, `500`...).
+- **No password on the server:** every call works without a token. One sent
+  anyway is ignored, and `/api/auth/status` says
+  `{"enabled": false, "authed": true}`.
+
+### Getting, keeping and ending a token
+
+1. **Getting one.** Two ways:
+   - During setup, `POST /api/setup/password` (or `/finish`) with
+     `device_name` answers with `device.token`.
+   - On a server that's already set up, `POST /api/auth/device` with the
+     password (below).
+
+   When someone turns the password on later in Settings, the app has no token
+   yet: get one the same way, with the new password.
+2. **Keeping it.**
+   - Tokens don't expire, so there's nothing to renew.
+   - To rotate one, `POST /api/auth/device` with the current token (no password
+     needed), then `DELETE /api/auth/device` with the old one.
+   - "Last used" is written at most once a minute.
+3. **When it ends:**
+   - someone removes it in Settings, API keys;
+   - the app calls `DELETE /api/auth/device`;
+   - **or the password is changed or turned off.** Then every app's token ends,
+     except the token of the app that made the change (while a password stays
+     on). The session cookies end at the same time. API keys made for scripts
+     stay.
+4. **After a `401`:**
+   - ask for the password and get a new token with `POST /api/auth/device`;
+   - don't retry the old one in a loop.
+5. **Signing out.**
+   - An app signs out with `DELETE /api/auth/device`, then forgets the token.
+   - `POST /api/auth/logout` only clears a session cookie.
+
+**Changing the password from the app:**
+- Call `POST /api/auth/password` with the token,
+  `{"current_password": "...", "new_password": "..."}`.
+- The current password is always required.
+- A caller that came with a token keeps it and gets no cookie.
+
+### `POST /api/auth/device`
+
+```json
+{"name": "Marquee Desktop on DESK-PC", "password": "..."}
+```
+
+- Allowed with a signed-in session, an existing token, or the password (the
+  password goes through the same throttle as the sign-in page).
+- A server without a password answers `409`, code `no_password`: every call
+  works without a token there.
+- Answer: `{"ok": true, "id": 3, "name": "Marquee Desktop on DESK-PC", "token": "mqd_..."}`.
+  The token is shown once; keep it encrypted (DPAPI).
+- Tokens appear in the console's Settings, API keys, as
+  "Device: Marquee Desktop on DESK-PC", with when they were last used, and
+  can be revoked there.
+
+### `DELETE /api/auth/device`
+
+With the bearer token: revokes that token (the app forgets this server).
+
+### `POST /api/auth/handoff`
+
+For a window that shows the server's own pages (the Android app's in-app
+pages). It turns the token into that window's session cookie. The Windows app
+shows its own screens and doesn't need it.
+
+With the bearer token (or a session). Returns a one-time code, good for 60
+seconds:
+
+```json
+{"ok": true, "code": "...", "expires_in": 60, "url": "/api/auth/desktop?code=...&next=/"}
+```
+
+Open `<server><url>` in the window (change `next` to any console page, like
+`/live`). It sets the session cookie and redirects, so the window never shows
+the sign-in page. A code works once.
+
+---
+
+## Alerts for the tray
+
+### `GET /api/alerts?since=<cursor>`
+
+Behind the sign-in (bearer token). Poll every 30 seconds; show each item once.
+
+```json
+{
+  "cursor": "a1b2c3d4:17",
+  "reset": false,
+  "items": [
+    {"id": "a1b2c3d4-17", "time": "2026-11-28T05:16:44+00:00", "level": "warn",
+     "title": "Jellyfin isn't answering", "text": "Cannot reach Jellyfin at http://jellyfin:8096: ...",
+     "path": "/live", "key": "jellyfin"}
+  ]
+}
+```
+
+- First call: `since` empty gives everything held (the last 200). Then send
+  back the `cursor` you got.
+- After a restart the cursor's first part changes: an old cursor gets every
+  item held, with `"reset": true`.
+- `level`: `info`, `warn` or `crit`. `path` is the console page a click opens.
+  `key` groups items about the same thing (`bot`, `jellyfin`, `drives`,
+  `backup`, `auth`).
+
+What it reports:
+
+| What | Items |
+|---|---|
+| Discord bot | "The Discord bot is offline" (warn), "Discord turned the bot token down" (crit), "The Discord bot is back online" (info) |
+| Jellyfin | "Jellyfin isn't answering" (warn), "Jellyfin is back" (info) |
+| Drives and RAID | the same alerts the Discord alert channel gets (a degraded array, a hot drive, a nearly full volume...) |
+| Backups | "A scheduled backup failed" (warn) |
+| Sign-in | "Repeated failed sign-ins" (warn), with the address |
+| New version | **Not yet.** Needs the published repo; planned like the desktop app's update check. |
+
+The bot and Jellyfin are checked every 15 seconds, and a change must hold for
+two checks (30 s) before it's reported, so a blip isn't news.
+
+---
+
+## Discord bot settings
+
+With a session or the bearer token.
+
+### Which value wins
+
+For the **bot token** and the **Discord server ID**:
+
+1. A container variable, `DISCORD_TOKEN` or `GUILD_ID`, when it's set and not
+   empty. Those were the only way to set them before, so existing deploys keep
+   working exactly as they did. Settings shows them as set by the container,
+   read-only.
+2. Otherwise the value saved in Settings, which can change at any time; the
+   bot restarts by itself in a few seconds, the container doesn't.
+
+**Admins** (`AUTHORIZED_USER_IDS`) were already kept in Settings: the
+variable only fills them in on the very first start.
+
+Inside the desktop app, an app that passes its own copy (before 1.0.0) keeps
+managing it there (`token_source: "desktop"`, read-only). The 1.0.0 app passes
+none and hands its copy over once with `POST /api/discord/own/token`; from then
+on Marquee keeps it, as in Docker.
+
+### `GET /api/discord/config`
+
+```json
+{
+  "ok": true,
+  "has_token": true,
+  "token_source": "settings",
+  "guild_id": "123456789012345678",
+  "guild_source": "settings",
+  "admins": ["234567890123456789"],
+  "editable": {"token": true, "guild_id": true, "admins": true},
+  "env": {"token": "DISCORD_TOKEN", "guild_id": "GUILD_ID", "admins": "AUTHORIZED_USER_IDS"},
+  "desktop": false,
+  "bot": {"state": "online", "user": "Marquee Bot#1234", "user_id": "999000111222333444", "guilds": 1,
+          "error": "", "invite_url": "https://discord.com/oauth2/authorize?client_id=...&scope=bot%20applications.commands&permissions=314368"}
+}
+```
+
+- `token_source` / `guild_source`: `env`, `desktop`, `settings`, or `""` (not set).
+- `bot.state`: `off` (no token), `connecting`, `online`, `bad_token` (Discord
+  refused it; `error` says what to do) or `error`. `bot.user` is the bot's name.
+  (`standby` exists only in development builds with the shared bot.)
+- The token itself is never in any answer or log line.
+
+### `POST /api/discord/config`
+
+Any of these keys; only those sent change.
+
+```json
+{"token": "...", "guild_id": "123456789012345678", "admins": ["234567890123456789"]}
+```
+
+```json
+{"clear_token": true}
+```
+
+- Changing the token or server restarts the bot live; the answer waits up to
+  6 seconds for it and has `"restarted": true`.
+- A field a container variable sets answers `409`, code `locked`, naming the
+  variable. Sending back the value it already has is fine.
+- Other codes: `token`, `bad_token`, `guild_id`, `admins`.
+
+### `POST /api/discord/restart`
+
+Reconnects with the same token. Answer: the Discord view.
+
+---
+
+## The Discord page
+
+The console's simple Discord page, with **your own bot** (1.0.0 has no shared bot; everyone makes
+their own in Discord's Developer Portal: [the Discord bot guide](discord-bot.md)). The steps:
+
+1. **Make your Discord bot** (a guide in the page; nothing is sent).
+2. **Paste your bot's token**, unless `DISCORD_TOKEN` (or an older desktop app) sets it.
+3. **Add your bot to your server**, and which server, if the bot is in more than one.
+4. **Where should Marquee post?**
+5. **What should it post?** Now playing, Server health and Storage, all in one channel.
+6. **Finish**, then the everyday page.
+
+The items live on Marquee's own machinery, so a setup made before 1.0.0 shows as already set up:
+- **Now playing** and **Server health** are a panel of that kind (`now_playing`, `server_status`).
+  Off takes its message down and disables the panel, so on again keeps its settings. Panels made by
+  hand under Advanced keep working alongside.
+- **Storage** is the drive-alert channel (`health_alert_channel_id`).
+
+All of these need the sign-in. Every `reason`, `fix`, `result`, `notice`, `token_where` and
+`error` is one plain sentence to show as it is.
+
+### `GET /api/discord/own`
+
+Cheap (no call to Discord), so it's safe to ask every 3 seconds while waiting for the add to finish.
+
+```json
+{"configured": true, "token_editable": true, "token_where": "",
+ "bot": {"state": "online", "name": "Movie Night", "id": "999000111222333444",
+         "avatar": "https://cdn.discordapp.com/avatars/...png", "error": ""},
+ "invite_url": "https://discord.com/oauth2/authorize?client_id=999000111222333444&scope=bot%20applications.commands&permissions=314368",
+ "added": true,
+ "servers": [{"id": "123", "name": "Home Media", "icon": null}],
+ "server": {"id": "123", "name": "Home Media", "icon": null},
+ "channel": {"id": "456", "name": "marquee", "can_post": true, "reason": "", "fix": ""},
+ "channel_reason": "",
+ "items": [{"key": "now_playing", "on": true, "last_posted": "2026-11-29 10:02:00", "last_error": "", "design": null},
+           {"key": "server_health", "on": true, "last_posted": "2026-11-29 10:02:00", "last_error": "", "design": 7},
+           {"key": "storage", "on": false, "last_posted": null, "last_error": "", "design": null}],
+ "setup_done": true, "notice": "",
+ "guide_url": "https://github.com/DesyncStudios/marquee/blob/main/docs/discord-bot.md",
+ "available": true, "reason": "", "mode": "own"}
+```
+
+- **`configured`:** a token is set (saved in Marquee, `DISCORD_TOKEN`, or an older desktop app).
+- **`token_editable`:** `false` when `DISCORD_TOKEN` (or an older desktop app) sets the token.
+  Then **`token_where`** says where to change it, for example "Your bot's token is set where
+  Marquee's container is set up (DISCORD_TOKEN, in Portainer, Unraid or compose). Change it there
+  and restart Marquee."
+- **`bot`:** `state` is `off` (no token), `connecting`, `online`, `bad_token` (Discord turned it
+  down) or `error`, with `error` as one sentence. `name`, `id` and `avatar` come from Discord
+  (saved when the token was checked, so they show before the bot is online); `avatar` is a full
+  image URL or `null`.
+- **`invite_url`:** adds the bot to a server: scopes `bot` and `applications.commands`,
+  permissions `314368` (View Channels, Send Messages, Embed Links, Attach Files, Use External
+  Emojis). `""` until the bot's id is known.
+- **`added`:** the bot is in at least one server (while it's offline: the last known server).
+- **`servers` / `server`:** every server the bot is in, and the one Marquee uses: `GUILD_ID` when
+  it's set, else the one chosen with `/server`, else the only one. `server` is `null` when the bot
+  is in several and none is chosen (step 3 asks "Which server?"), or before it's added.
+- **`channel`:** where Marquee posts: the one chosen here, else where its items already post.
+  `can_post` is checked live, on the right to see the channel, send messages, show links and attach
+  files. It always has its `name`. While the bot is offline it's the last one seen (with `can_post`
+  as last known).
+- **`channel_reason`:** when `channel` is `null` even though Marquee had one, a sentence that says
+  why, so the page can ask "Where should Marquee post?" again:
+  - the channel was deleted: "#name isn't in your Discord server any more. Choose another channel
+    for Marquee.";
+  - the bot is offline and hasn't seen the channel's name yet: "Marquee shows where it posts once
+    your bot is online.".
+
+  It's `""` otherwise, including before there's a token (the token step comes first).
+- **`items`:** `design` is the item's design (template id) or `null` for the built-in one.
+- **`setup_done`:** needs a token (saved, or `DISCORD_TOKEN`), and then Finish, or any item already
+  on (an existing setup). Panels in an older database without a token don't count: the page asks
+  for the token.
+- **`notice`:** a sentence to show once, or `""` (for example after a token Discord couldn't
+  check yet).
+- **`guide_url`:** the Discord bot guide (docs/discord-bot.md) on GitHub.
+- **`available` / `reason`:** the bot is online; when it isn't, `reason` says why ("Add your
+  bot's token to start it.", "Your bot is starting. This takes a few seconds.", or the bot's
+  error).
+- **Before 1.0.0** the call isn't there (404): show the older Discord pages.
+
+### The other calls
+
+| Call | Body | Answer |
+|---|---|---|
+| `POST /api/discord/own/token` | `{"token": "..."}` | Checks it with Discord, saves it (never shown back), starts the bot and waits up to 8 seconds for it to sign in. The GET answer. |
+| `POST /api/discord/own/server` | `{"server_id": "123"}` | The GET answer. Only needed when the bot is in more than one server. |
+| `GET /api/discord/own/channels` | | `{"channels": [{id, name, category, can_post, reason, fix}]}`, in Discord's order |
+| `POST /api/discord/own/channel` | `{"channel_id": "456"}` | the `channel` object (`can_post: false` is a normal answer). Items already on move there. |
+| `POST /api/discord/own/test` | | `{"ok": true}`, after posting "Marquee is set up to post here." |
+| `POST /api/discord/own/items` | `{"key": "now_playing", "on": true}` | `{"ok": true, "items": [...]}`; on posts at once |
+| `POST /api/discord/own/design` | `{"key": "now_playing", "template_id": 5}` (`null` for the built-in design) | `{"ok": true, "items": [...]}` |
+| `POST /api/discord/own/finish` | | the GET answer, `setup_done: true` |
+| `POST /api/discord/own/clear` | | **Clear Marquee's messages:** the bot takes down what it posted (every panel's messages, the test messages and Storage heads-ups it remembers, by id; and, where the bot happens to have Read Message History, its other messages among the latest 100 in each channel Marquee used) and turns every item and panel off. The invite doesn't ask for Read Message History. The bot stays. Other people's messages are never touched. The GET answer plus `cleared` (how many came down), `not_deleted` (how many Discord didn't let it delete: still up), `more` (always `false`) and `result`: "Marquee took its messages down. Turn something on to post again.", "Marquee took its other messages down, but Discord didn't let it delete N of them. Delete those in Discord yourself." ("that one" for 1), "Marquee took its messages down, but it couldn't look in every channel it used, so a few may still be there." or "Marquee had no messages up in your Discord server." |
+| `DELETE /api/discord/own` | | **Remove Marquee from your Discord:** the same as Clear, then the bot leaves `server`. The token stays saved, so the invite link adds it back. The GET answer plus `left: true`, `not_deleted` and `result`: "Marquee left your Discord server and took its messages down.", or, when Discord didn't let it delete some, "Marquee left your Discord server, but Discord didn't let it delete N of its messages first. Delete those in Discord yourself." |
+
+Refusal codes:
+
+| Code | Status | When |
+|---|---|---|
+| `token` | 400 | it doesn't look like a bot token (an ID, the Client Secret, empty) |
+| `bad_token` | 400 | Discord turned it down |
+| `locked` | 409 | the container (or an older desktop app) sets the token: `error` is the `token_where` sentence; or `GUILD_ID` picks another server |
+| `unreachable` | 503 | Discord couldn't be reached to check the token; nothing was saved |
+| `bot_offline` | 503 | "Your bot isn't online. Check its token, and that Marquee is running." |
+| `not_added` | 409 | add the bot to a server first |
+| `server` | 404, 409 | the bot isn't in that server; or it's in several and none is chosen |
+| `channel` | 400, 404, 409 | no channel sent; it isn't in the server any more; or none is chosen yet |
+| `cant_post` | 409 | from `/test` and `/items`; `error` is the channel's `fix` sentence |
+| `send` | 502 | Discord didn't take the test message |
+| `unavailable` | 503 | Discord didn't let the bot leave; nothing is forgotten |
+| `item`, `on` | 400 | a bad value (`item` also for Storage's design: heads-ups always use Marquee's own look) |
+| `design` | 400, 404 | that design is for something else, or it's gone |
+
+`/api/discord/shared/*` is the shared bot's, kept for development (`MARQUEE_RELAY_URL`). Without a
+relay address it answers `{"available": false, "configured": false, "mode": "own"}` and makes no
+call at all.
+
+## Rules for clients
+
+- Send `Content-Type: application/json` on every setup `POST`, even `{}`.
+- A browser page calls from the server's own address (same origin). An app
+  calls directly and sends no `Origin`.
+- Send `Authorization: Bearer <token>` and the app's user agent
+  (`MarqueeDesktop/<version>` or `MarqueeAndroid/<version>`) on every call.
+  Treat a `401` as "the token is gone", and nothing else as that.
+- Check `api` in `/api/identity` before relying on a call
+  ([The `api` number](#the-api-number)).
+- Keep the `setup_token` until `finish`, and send it as `X-Setup-Token`.
+- Show `error` texts as they are.
+- Treat every ID (server, user, bot, alert) as a string.
+- Never log or store what the person typed into a token or password field.
+  Store the app's own token encrypted.
+
+## Changes from the Desktop session's proposal
+
+The note `desktop-needs-from-server.md` (2026-11-27) was the input; this is
+what was built:
+
+| Proposed | Built |
+|---|---|
+| `GET /api/identity` with `app, version, id, name, setup_needed, password` | As proposed, plus `api`, `edition` and `setup_done`. |
+| `/api/healthz` gains `id` | Done. |
+| `/api/setup/jellyfin/detect`, `/test` | As proposed; detect also lists what it tried. |
+| `/api/setup/jellyfin/sign-in` | `POST /api/setup/jellyfin` with `"method": "signin"` (or `"key"`), one call for both ways. |
+| `/api/setup/password`, `/discord`, `/finish` | As proposed. `/password` can also mint the app token (`device_name`). Order: Jellyfin, password, Discord, finish. |
+| Errors `{ok:false, error}` | As proposed, plus `code` and `detail`. |
+| Who claims a fresh server: (a) log code, (b) password first, or both | Direct-on-the-network only, the first device to save a step claims it, and the password (step 2) then locks it. No log code. |
+| `POST /api/auth/device`, `POST /api/auth/handoff` | As proposed, plus `DELETE /api/auth/device`. Tokens are listed and revoked with the API keys in Settings. |
+| `GET /api/alerts?since=` | As proposed, except "a new server image": not until the repo is published. |
+| Discord settings over bearer | `GET/POST /api/discord/config`, `POST /api/discord/restart`. |
+
+---
+
+Made by Desync Studios. © 2026 Desync Studios.

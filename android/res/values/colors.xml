@@ -1,0 +1,16 @@
+<resources>
+    <color name="ground">#0B0C0F</color>
+    <color name="surface">#121419</color>
+    <color name="raised">#181B21</color>
+    <color name="active">#20242C</color>
+    <color name="line">#23262E</color>
+    <color name="control">#666D7D</color>
+    <color name="ink">#ECEEF2</color>
+    <color name="muted">#A3A8B4</color>
+    <color name="subtle">#868C99</color>
+    <color name="signal">#3FD0FF</color>
+    <color name="ok">#3BE0A1</color>
+    <color name="warn">#FFB23F</color>
+    <color name="crit">#FF6B7A</color>
+    <color name="tile">#15181E</color>
+</resources>

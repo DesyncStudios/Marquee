@@ -1,0 +1,34 @@
+# Marquee for Portainer: Stacks, Add stack, Web editor, paste this, Deploy the stack.
+#
+# Then open the Marquee app on a PC on the same network: it finds this server
+# and sets it up. Jellyfin, the Discord bot and the password are all set up
+# there, so this file needs no environment variables. (Older Marquee stacks
+# that set DISCORD_TOKEN, GUILD_ID and the JELLYFIN_* variables keep working:
+# a variable wins over Settings.)
+#
+# Run Marquee on the same server as Jellyfin.
+
+services:
+  marquee:
+    image: ghcr.io/desyncstudios/marquee:latest
+    container_name: marquee
+    restart: unless-stopped
+    ports:
+      - "8099:8099"              # change the first number to use another port
+    volumes:
+      - marquee_config:/config   # database, backups and uploads (a Docker volume)
+      # Your media folder, read-only, for drive space. Change the left side, remove the #:
+      # - /path/to/your/media:/media:ro
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Etc/UTC
+      # Optional: your Discord bot's token, instead of pasting it in the Marquee app
+      # (docs/discord-bot.md). Remove the # and paste the token right after the =,
+      # with no spaces or quotes. When it's set, it wins over the app.
+      # - DISCORD_TOKEN=
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  marquee_config:

@@ -1,0 +1,7 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="address" android:enabled="true" android:icon="@drawable/ic_scan"
+        android:shortcutShortLabel="@string/sc_address">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.marquee"
+            android:targetClass="app.marquee.SetupActivity"/>
+    </shortcut>
+</shortcuts>

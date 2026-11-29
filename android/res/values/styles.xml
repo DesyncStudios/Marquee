@@ -1,0 +1,143 @@
+<resources>
+    <style name="Theme.Marquee" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:colorBackground">@color/ground</item>
+        <item name="android:colorPrimary">@color/ground</item>
+        <item name="android:colorPrimaryDark">@color/ground</item>
+        <item name="android:colorAccent">@color/signal</item>
+        <item name="android:statusBarColor">@color/ground</item>
+        <item name="android:navigationBarColor">@color/ground</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:textColorSecondary">@color/muted</item>
+        <item name="android:textColorHint">@color/subtle</item>
+        <item name="android:colorControlActivated">@color/signal</item>
+        <item name="android:fontFamily">@font/geist</item>
+    </style>
+    <style name="Theme.Marquee.Invisible" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+
+    <!-- widgets: system fonts (launchers ignore app fonts in widgets; titles and numbers are drawn as pictures in the app's type) -->
+    <style name="W.Eyebrow" parent="">
+        <item name="android:textSize">10sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:letterSpacing">0.16</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:maxLines">1</item>
+    </style>
+    <style name="W.Num" parent="">
+        <item name="android:textSize">21sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:letterSpacing">-0.03</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="W.NumBig" parent="W.Num">
+        <item name="android:textSize">30sp</item>
+    </style>
+    <style name="W.Label" parent="">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/subtle</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="W.Mono" parent="W.Label">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+    <style name="W.Serif" parent="">
+        <item name="android:textSize">28sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:fontFamily">serif</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="W.Title" parent="">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="W.Sub" parent="">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">#C9CDD6</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="W.Status" parent="">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/muted</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:gravity">center</item>
+    </style>
+    <style name="W.Ctl" parent="">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:maxLines">1</item>
+    </style>
+
+    <!-- app screens -->
+    <style name="S.Title" parent="">
+        <item name="android:textSize">26sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:fontFamily">@font/geist_semibold</item>
+        <item name="android:letterSpacing">-0.02</item>
+    </style>
+    <style name="S.Lead" parent="">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/muted</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+    </style>
+    <style name="S.Label" parent="">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/muted</item>
+        <item name="android:fontFamily">@font/geist_medium</item>
+    </style>
+    <style name="S.Input" parent="">
+        <item name="android:background">@drawable/input_bg</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textColorHint">@color/subtle</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:minHeight">50dp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textCursorDrawable">@null</item>
+    </style>
+    <style name="S.Note" parent="">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/subtle</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+    </style>
+
+    <!-- dialogs (confirmations, pickers): graphite, Geist, cyan actions in sentence case -->
+    <style name="Theme.Marquee.Dialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_bg</item>
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="android:colorAccent">@color/signal</item>
+        <item name="android:colorControlActivated">@color/signal</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:textColorSecondary">@color/muted</item>
+        <item name="android:textColorAlertDialogListItem">@color/ink</item>
+        <item name="android:fontFamily">@font/geist</item>
+        <item name="android:buttonBarButtonStyle">@style/Marquee.DialogButton</item>
+        <item name="android:backgroundDimAmount">0.7</item>
+    </style>
+    <style name="Marquee.DialogButton" parent="android:Widget.Material.Button.Borderless.Colored">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/signal</item>
+        <item name="android:fontFamily">@font/geist_medium</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+</resources>

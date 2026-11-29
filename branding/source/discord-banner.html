@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Marquee Discord banner</title>
+<style>
+  html, body { margin: 0; padding: 0; }
+  body {
+    width: 1500px;
+    height: 600px;
+    overflow: hidden;
+    background: #0B0C0F; /* the social preview's own background */
+    position: relative;
+  }
+  /* The GitHub social preview (1280 x 640), unchanged, scaled to the full
+     1500 px width (750 px tall). 117 px of its empty top edge is trimmed (keeping the brand clear space above the tile) to
+     reach Discord's 5:2 banner shape; nothing of the artwork is cut. */
+  img {
+    position: absolute;
+    left: 0;
+    top: -117px;
+    width: 1500px;
+    height: 750px;
+  }
+</style>
+</head>
+<body>
+  <img src="../svg/social-preview.svg" alt="Marquee">
+</body>
+</html>

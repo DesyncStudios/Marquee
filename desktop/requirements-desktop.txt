@@ -1,0 +1,7 @@
+# Marquee Desktop: what the Windows build needs on top of requirements.txt.
+# Install with:  pip install -r requirements.txt -r desktop/requirements-desktop.txt -c requirements.lock
+pywebview>=6.2,<7       # the app window (Edge WebView2 on Windows); marquee_desktop.patch_webview2 relies on 6.x internals
+pystray>=0.19           # the tray icon that keeps the bot running with the window closed
+tzdata>=2024.1          # time zones: Windows has no zoneinfo database of its own
+tzlocal>=5.2            # this PC's time zone as an IANA name (Europe/Paris)
+pyinstaller>=6.10       # builds Marquee.exe

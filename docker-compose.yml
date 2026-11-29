@@ -1,0 +1,40 @@
+# Marquee: a live admin console and Discord bot for your Jellyfin server.
+#
+# Run it on the same machine as Jellyfin (Marquee reads that machine's drives
+# for storage and drive health), then:
+#
+#     docker compose up -d
+#
+# then open the Marquee app on a Windows PC on your network and choose "Open a
+# Marquee server": it finds this server and sets it up. Setup finds Jellyfin on
+# its own, then asks for a password and offers the Discord bot.
+#
+# The only things you may want to change are marked CHANGE. Everything else
+# (Jellyfin, Discord, the password) is set up from the Marquee app, not here.
+
+services:
+  marquee:
+    image: ghcr.io/desyncstudios/marquee:latest
+    container_name: marquee
+    restart: unless-stopped
+    ports:
+      - "8099:8099"            # CHANGE the first number to use another port on this server
+    volumes:
+      - ./marquee-data:/config # CHANGE to where Marquee keeps its database and backups
+      # Your media folder, read-only, so Marquee can show how full the drives are.
+      # CHANGE the left side and remove the # to turn it on:
+      # - /path/to/your/media:/media:ro
+    environment:
+      # Who owns the data folder on this server (run `id` to see your numbers).
+      # Unraid: 99 and 100. Synology: your user's numbers. Leave as is elsewhere.
+      - PUID=1000
+      - PGID=1000
+      - TZ=Etc/UTC             # your time zone, like Europe/Berlin or America/Chicago
+      # Optional: your Discord bot's token, instead of pasting it in the Marquee app
+      # (docs/discord-bot.md). Remove the # and paste the token right after the =,
+      # with no spaces or quotes. When it's set, it wins over the app.
+      # - DISCORD_TOKEN=
+    extra_hosts:
+      # Lets Marquee find a Jellyfin that runs on this same server, outside Docker
+      # or in another stack.
+      - "host.docker.internal:host-gateway"

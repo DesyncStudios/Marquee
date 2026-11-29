@@ -1,0 +1,30 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Marquee Desktop build output
+dist/
+desktop/build/
+desktop/marquee.ico
+desktop/version_info.txt
+android/build/
+
+# Private: Desync Studios' own server and design work. Never published.
+# They hold the home server's paths, network, users and names.
+deploy/*
+!deploy/unraid/
+branding/directions/
+branding/design-system/
+branding/design-system-deco/
+branding/retired-deco/
+branding/source/make_mix_concepts.py
+
+# The shared Discord bot service is shelved for 1.0.0 (2026-11-29). It's kept
+# privately for a possible later version, not shipped in the public repo.
+relay/
