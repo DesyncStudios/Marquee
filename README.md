@@ -340,6 +340,31 @@ Jellyfin screens, needs a small plugin.
 </details>
 
 <details>
+<summary><b>Why is Marquee on Jellyfin's Devices page?</b></summary>
+
+<br>
+
+From 1.0.1 it isn't. Marquee always reads Jellyfin with its own API key, and API keys never show
+up under Devices. If an older setup connected Marquee with a sign-in instead, Marquee switches
+itself to its own "Marquee" API key when it starts, checks the key works, and only then signs the
+old sign-in out, which removes the Devices entry. If it can't switch, for example because the
+account isn't a Jellyfin admin, Settings → Connection says why and has a **Switch now** button.
+
+</details>
+
+<details>
+<summary><b>My Discord bot stopped working. What happened?</b></summary>
+
+<br>
+
+Most often its token was reset, or the bot was deleted, in Discord's Developer Portal. Marquee's
+Discord page then says Discord turned the token down and asks for a new one: open your bot in the
+[Developer Portal](https://discord.com/developers/applications), press **Bot → Reset Token**, and
+paste the new token on the Discord page.
+
+</details>
+
+<details>
 <summary><b>Whose Discord bot is it?</b></summary>
 
 <br>
