@@ -80,6 +80,8 @@ def checker(current, settings=None, clock=None):
 ])
 def test_versions_order_like_the_windows_app(newer, older):
     assert compare(newer, older) == 1 and compare(older, newer) == -1
+    if not (ROOT / "desktop" / "updates.py").exists():
+        pytest.skip("the Windows app's code isn't in this copy (the server image)")
     spec = importlib.util.spec_from_file_location("desktop_updates", ROOT / "desktop" / "updates.py")
     desktop = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(desktop)
