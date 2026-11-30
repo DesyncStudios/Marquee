@@ -62,7 +62,8 @@ class FakeArr:
         self.history.append({"id": self.next_id, "date": iso(when), "eventType": "downloadFolderImported",
                              "seriesId": sid, "episodeId": sid * 10000 + season * 100 + episode, "downloadId": dl,
                              "sourceTitle": "x", "data": {"releaseType": release, "importedPath": "/tv/x"},
-                             "series": {k: s[k] for k in ("id", "title", "year", "added", "tags", "overview", "images")},
+                             "series": {**{k: s[k] for k in ("id", "title", "year", "added", "tags", "overview", "images")},
+                                        **{k: s[k] for k in ("tvdbId", "imdbId", "tmdbId") if k in s}},
                              "episode": {"seasonNumber": season, "episodeNumber": episode,
                                          "title": title or f"Episode {episode}", "overview": "What happens."}})
 
@@ -309,8 +310,8 @@ def test_a_movie_import_is_a_new_movie_post(arr):
     radarr.movie_imported(T0 + timedelta(minutes=1), 7)
     radarr.movie_imported(T0 + timedelta(minutes=1), 8, with_movie=False, dl="m-2")   # shape unverified: read it
     sent = tick(T0 + timedelta(minutes=5))
-    assert sorted((p["kind"], p["title"], p["source"]) for p in sent) == [
-        ("movie", "Arrival (2016)", "radarr"), ("movie", "Dune (2021)", "radarr")]
+    assert sorted((p["kind"], p["title"], p["line"], p["source"]) for p in sent) == [
+        ("movie", "Arrival", "2016", "radarr"), ("movie", "Dune", "2021", "radarr")]
     assert next(p for p in sent if p["title"].startswith("Arrival"))["tags"] == ["movies"]
 
 
@@ -381,23 +382,59 @@ def test_webhook_filters_pick_their_own_posts():
     assert filter_matches({"filters": {"source": "radarr"}}, "playback_started", post)   # only arrivals filter
 
 
-def test_the_embeds_read_like_the_map():
-    base = {"triggeredAt": "2026-12-01T12:00:00Z"}
-    series = discord_body({**base, "kind": "series", "title": "Face Off (2011)", "line": "13 seasons · 160 episodes",
-                           "overview": "Artists.", "poster": "p", "fanart": "f"})
-    e = series["embeds"][0]
-    assert series["username"] == "Marquee" and e["author"]["name"] == "New series" and e["title"] == "Face Off (2011)"
-    assert e["description"] == "13 seasons · 160 episodes\n\nArtists." and e["image"]["url"] == "f"
-    assert e["thumbnail"]["url"] == "p" and e["color"] == 0x3FD0FF and e["footer"]["text"] == "Marquee"
-    eps = discord_body({**base, "kind": "episodes", "title": "South Park", "line": "S02E06–E08",
-                        "lines": ["E06 · A", "E07 · B"]})["embeds"][0]
-    assert eps["author"]["name"] == "New episodes" and eps["description"] == "S02E06–E08\nE06 · A\nE07 · B"
-    assert "image" not in eps and "thumbnail" not in eps
-    movie = discord_body({**base, "kind": "movie", "title": "Arrival (2016)", "line": "", "overview": "Linguists.",
-                          "fanart": "f", "poster": "p"})["embeds"][0]
-    assert movie["author"]["name"] == "New movie" and movie["description"] == "Linguists."
-    assert movie["image"]["url"] == "f" and movie["thumbnail"]["url"] == "p"      # as on the board (v38)
+def test_the_posts_look_like_sonarr_and_radarr_posts():
+    """1.0.4: the old Sonarr/Radarr Discord post: green bar, kind as the author, the title linked,
+    one plain line, a Links field, the poster at the side, the wide fanart below, no footer."""
+    from app.webhooks import AVATAR_URL
 
+    season = discord_body({"kind": "season", "source": "sonarr", "title": "Face Off", "line": "Season 5 · 13 episodes",
+                           "overview": "Artists.", "poster": "https://img/p.jpg", "fanart": "https://img/f.jpg",
+                           "ids": {"tvdb": "247616", "imdb": "tt1746193"}, "triggeredAt": "x"})
+    e = season["embeds"][0]
+    assert season["username"] == "Marquee" and season["avatar_url"] == AVATAR_URL
+    assert e["author"] == {"name": "New season", "icon_url": AVATAR_URL} and e["color"] == 0x2ECC71
+    assert e["title"] == "Face Off" and e["url"] == "https://www.thetvdb.com/?tab=series&id=247616"
+    assert e["description"] == "Season 5 · 13 episodes"                                  # one plain line
+    assert e["fields"] == [{"name": "Links", "inline": False, "value":
+                            "[The TVDB](https://www.thetvdb.com/?tab=series&id=247616) / "
+                            "[Trakt](https://trakt.tv/search/tvdb/247616?id_type=show) / "
+                            "[IMDB](https://www.imdb.com/title/tt1746193/)"}]
+    assert e["thumbnail"]["url"] == "https://img/p.jpg" and e["image"]["url"] == "https://img/f.jpg"
+    assert "footer" not in e and "timestamp" not in e
+
+    eps = discord_body({"kind": "episodes", "source": "sonarr", "title": "South Park", "line": "S02E06–E08",
+                        "lines": ["E06 · A", "E07 · B"], "ids": {"tvdb": "75897"}})["embeds"][0]
+    assert eps["author"]["name"] == "New episodes" and eps["description"] == "S02E06–E08"
+    assert "image" not in eps and "thumbnail" not in eps                                  # no art: none drawn
+
+    movie = discord_body({"kind": "movie", "source": "radarr", "title": "Arrival", "line": "2016 · 1h 56m",
+                          "poster": "https://img/mp.jpg", "fanart": "https://img/mf.jpg",
+                          "ids": {"tmdb": "329865", "imdb": "tt2543164"},
+                          "link": "https://watch.example.com/web/#/details?id=x", "link_label": "Open in Jellyfin"})
+    m = movie["embeds"][0]
+    assert m["author"]["name"] == "New movie" and m["url"] == "https://watch.example.com/web/#/details?id=x"
+    assert m["fields"][0]["value"] == ("[TMDB](https://www.themoviedb.org/movie/329865) / "
+                                       "[Trakt](https://trakt.tv/search/tmdb/329865?id_type=movie) / "
+                                       "[IMDB](https://www.imdb.com/title/tt2543164/) / "
+                                       "[Jellyfin](https://watch.example.com/web/#/details?id=x)")
+    odd = discord_body({"kind": "movie", "source": "radarr", "title": "X", "ids": {"tmdb": "1) [x](y", "imdb": "bad"}})
+    assert "fields" not in odd["embeds"][0] and "url" not in odd["embeds"][0]            # odd ids: no links
+
+
+def test_every_kind_carries_its_art_ids_and_a_movie_its_runtime():
+    info = {"title": "Face Off", "year": 2011, "poster": "https://img/p", "fanart": "https://img/f",
+            "ids": {"tvdb": "247616"}, "overview": ""}
+    for post in (arr_mod.season_post(info, 5, 13),
+                 arr_mod.episodes_post(info, 2, [{"episode": 6, "title": "A"}, {"episode": 7, "title": "B"}]),
+                 arr_mod.episodes_post(info, 2, [{"episode": 6, "title": "A"}])):
+        assert (post["poster"], post["fanart"]) == ("https://img/p", "https://img/f"), post["kind"]
+    m = arr_mod._movie_info({"title": "Arrival", "year": 2016, "runtime": 116, "tmdbId": 329865, "imdbId": "tt2543164",
+                             "images": [{"coverType": "fanart", "remoteUrl": "https://img/mf"}]})
+    p = arr_mod.movie_post(m)
+    assert (p["title"], p["line"], p["fanart"]) == ("Arrival", "2016 · 1h 56m", "https://img/mf")
+    assert arr_mod.movie_line(2016, 45) == "2016 · 45m" and arr_mod.movie_line(0, 0) == ""
+    assert arr_mod._title_year("The Paper (2025)", 2025) == "The Paper (2025)"            # Sonarr's own year: once
+    assert arr_mod._title_year("Face Off", 2011) == "Face Off (2011)"
 
 def test_the_webhook_api_takes_the_new_event_and_its_filter(arr):
     sonarr, radarr, state, tick, _ = arr
@@ -546,7 +583,8 @@ def test_arrivals_link_to_jellyfin_when_a_public_address_is_set(arr):
     assert p["link"] == "https://watch.example.com/web/#/details?id=jf-scrubs&serverId=srv-1"   # by TVDB id
     assert p["link_label"] == "Open in Jellyfin"
     e = discord_body({**p, "triggeredAt": "x"})["embeds"][0]
-    assert e["url"] == p["link"] and e["description"].endswith(f"[Open in Jellyfin]({p['link']})")
+    assert e["url"] == p["link"] and e["fields"][0]["value"].endswith(f" / [Jellyfin]({p['link']})")
+    assert e["fields"][0]["value"].startswith("[The TVDB](https://www.thetvdb.com/?tab=series&id=76156)")
     path, params = state.jellyfin.searched[0]
     assert path == "/Items" and params["IncludeItemTypes"] == "Series" and params["searchTerm"] == "Scrubs"
 

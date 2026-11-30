@@ -3,6 +3,15 @@
 A short summary of each Marquee release. The full notes and downloads are on
 [Releases](https://github.com/DesyncStudios/Marquee/releases).
 
+## 1.0.4 (2026-11-30)
+
+- **Bigger Sonarr and Radarr posts.** New shows, seasons, episodes and movies now look like
+  Sonarr's and Radarr's own Discord posts: the poster, the wide show picture across the bottom,
+  a green bar, and a **Links** line (The TVDB / Trakt / IMDB, or TMDB / Trakt / IMDB for movies),
+  ending in **Jellyfin** when the title is already there.
+- Movies show "2016 · 1h 56m" under the title, and titles that already end in their year don't
+  say it twice.
+
 ## 1.0.3 (2026-11-30)
 
 - **Pick a channel for each Discord post.** Now playing, Server health and storage alerts each

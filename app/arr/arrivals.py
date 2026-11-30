@@ -92,8 +92,9 @@ def _int(value, default: int = 0) -> int:
 
 
 def _title_year(title: str, year) -> str:
+    """ "Face Off (2011)"; a title that already ends in its year ("The Paper (2025)") stays as it is."""
     year = _int(year)
-    return f"{title} ({year})" if year else title
+    return f"{title} ({year})" if year and not title.rstrip().endswith(f"({year})") else title
 
 
 def _plural(n: int, one: str, many: str) -> str:
@@ -129,7 +130,8 @@ def _series_info(series: dict) -> dict:
 def _movie_info(movie: dict) -> dict:
     return {"title": str(movie.get("title") or "A movie"), "year": _int(movie.get("year")), "ids": _ids(movie),
             "overview": _cut(movie.get("overview")), "tags": [t for t in movie.get("tags") or [] if isinstance(t, int)],
-            "poster": _image(movie.get("images"), "poster"), "fanart": _image(movie.get("images"), "fanart")}
+            "poster": _image(movie.get("images"), "poster"), "fanart": _image(movie.get("images"), "fanart"),
+            "runtime": _int(movie.get("runtime"))}
 
 
 def _stats(obj: dict) -> dict:
@@ -160,7 +162,7 @@ def series_post(info: dict, detail: dict) -> dict:
 def season_post(info: dict, season: int, count: int) -> dict:
     return {"kind": "season", "title": info["title"],
             "line": f"Season {season} · {_plural(count, 'episode', 'episodes')}",
-            "overview": "", "poster": info.get("poster") or "", "fanart": ""}
+            "overview": "", "poster": info.get("poster") or "", "fanart": info.get("fanart") or ""}
 
 
 def episodes_post(info: dict, season: int, items: list[dict]) -> dict:
@@ -171,14 +173,25 @@ def episodes_post(info: dict, season: int, items: list[dict]) -> dict:
         if it.get("title"):
             line += f" · {it['title']}"
         return {"kind": "episode", "title": info["title"], "line": line, "lines": [],
-                "overview": _cut(it.get("overview"), 200), "poster": "", "fanart": ""}
+                "overview": _cut(it.get("overview"), 200), "poster": info.get("poster") or "",
+                "fanart": info.get("fanart") or ""}
     lines = [f"E{_int(i.get('episode')):02d} · {i['title']}" for i in items if i.get("title")]
     return {"kind": "episodes", "title": info["title"], "line": line, "lines": lines[:15],
-            "overview": "", "poster": "", "fanart": ""}
+            "overview": "", "poster": info.get("poster") or "", "fanart": info.get("fanart") or ""}
+
+
+def movie_line(year: int, runtime: int) -> str:
+    """ "2016 · 1h 56m", "2016 · 45m", "2016", or "" when neither is known."""
+    rt = ""
+    if runtime > 0:
+        rt = f"{runtime // 60}h {runtime % 60}m" if runtime >= 60 else f"{runtime}m"
+    return " · ".join(x for x in (str(year) if year else "", rt) if x)
 
 
 def movie_post(info: dict) -> dict:
-    return {"kind": "movie", "title": _title_year(info["title"], info.get("year")), "line": "",
+    """New movie: the title on its own, and "2016 · 1h 56m" under it (the year isn't said twice)."""
+    return {"kind": "movie", "title": info["title"],
+            "line": movie_line(_int(info.get("year")), _int(info.get("runtime"))),
             "overview": info.get("overview") or "", "poster": info.get("poster") or "",
             "fanart": info.get("fanart") or ""}
 
@@ -476,7 +489,7 @@ class ArrivalsPoller:
             return                              # that kind is switched off
         link, label = await self._jellyfin_link(source, info or {})
         data = {**post, "source": source, "tags": tags, "display_title": post["title"], "item": post["title"],
-                "link": link, "link_label": label}
+                "link": link, "link_label": label, "ids": dict((info or {}).get("ids") or {})}
         m["last_post"] = _iso(self.now())
         wh = getattr(self.state, "webhooks", None)
         if wh is not None:

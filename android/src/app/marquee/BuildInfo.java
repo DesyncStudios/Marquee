@@ -2,8 +2,8 @@ package app.marquee;
 
 /** The app's version. build.ps1 reads it from here for the APK's versionName / versionCode. */
 public final class BuildInfo {
-    public static final String VERSION = "1.0.3";
-    public static final int VERSION_CODE = 10;
+    public static final String VERSION = "1.0.4";
+    public static final int VERSION_CODE = 11;
 
     /**
      * Where releases are published, as "owner/repository" on GitHub. The app

@@ -839,25 +839,30 @@ A webhook also gains `filters` (`arr_arrival` only, `null` = everything):
 - `tags`: tag labels. Empty means every tag; otherwise the item needs at least one of them (any
   case).
 
-**What's posted** (Discord webhooks get the Mix look, no emoji; other addresses get the data as
-JSON):
+**What's posted** (since 1.0.4, Discord webhooks get the layout of Sonarr's and Radarr's own Discord
+posts, no emoji; other addresses get the data as JSON):
 
-| `kind` | Author | Title | Description |
+- a green bar; the kind as the author line, with Marquee's icon; the title, linked;
+- one plain line (below); a **Links** field: The TVDB / Trakt / IMDB for shows, TMDB / Trakt / IMDB
+  for movies, then Jellyfin when Marquee found the title there;
+- the poster at the side and the wide fanart below (each only when Sonarr or Radarr has one); no
+  footer. Posted as "Marquee" with Marquee's avatar.
+
+| `kind` | Author | Title | The one line |
 |---|---|---|---|
-| `series` | New series | Face Off (2011) | "13 seasons · 160 episodes" (or "· 157 of 160 episodes"), then the overview; fanart and poster |
-| `season` | New season | Scrubs | "Season 2 · 10 episodes"; poster |
-| `episode` | New episode | South Park | "S29E05 · Title" and a short overview |
-| `episodes` | New episodes | South Park | "S02E06–E08", then a line per title |
-| `movie` | New movie | Arrival (2016) | the overview; fanart and poster |
+| `series` | New series | Face Off (2011) | "13 seasons · 160 episodes" (or "· 157 of 160 episodes") |
+| `season` | New season | Face Off | "Season 5 · 13 episodes" |
+| `episode` | New episode | South Park | "S29E05 · Title" |
+| `episodes` | New episodes | South Park | "S02E06–E08" |
+| `movie` | New movie | Hot Fuzz | "2007 · 2h 1m" |
 
 The data also carries `source`, `tags` (labels), `line`, `lines`, `overview`, `poster`, `fanart`,
-`link` and `link_label`.
+`ids` (`tvdb`, `tmdb`, `imdb`), `link` and `link_label`.
 
-**"Open in Jellyfin":** when Jellyfin's public address (`jellyfin_public_url`) or a link template is
-set, and Jellyfin already has the show or movie (matched by its TVDB/TMDB/IMDb id, else by its
-exact name and year), the post's title links to it, with an "Open in Jellyfin" line at the end
-(`link_label` follows the link label in Settings). Discord webhooks can't carry buttons, so it's a
-title link and a line, not the bot's button.
+**Jellyfin:** when Jellyfin's public address (`jellyfin_public_url`) or a link template is set, and
+Jellyfin already has the show or movie (matched by its TVDB/TMDB/IMDb id, else by its exact name and
+year), the title links to it and "Jellyfin" (the link label in Settings) ends the Links field.
+Otherwise the title links to the TVDB or TMDB page. Discord webhooks can't carry buttons.
 
 **When:**
 - **First start:** Marquee starts reading from then on and posts nothing older. With

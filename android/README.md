@@ -2,7 +2,7 @@
 
 Marquee on your phone, as a native app: what's playing, the drives, the
 Discord bot and the controls you need away from your PC. App ID `app.marquee`,
-Android 8 and newer. Version 1.0.3. Made by Desync Studios.
+Android 8 and newer. Version 1.0.4. Made by Desync Studios.
 
 ## The app
 
