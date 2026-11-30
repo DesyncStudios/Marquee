@@ -94,25 +94,34 @@ issue.
 ## 🚀 Install
 
 > [!IMPORTANT]
-> **Install Marquee on the machine that runs Jellyfin, and leave it running.** It records plays,
-> reads the drives and keeps the bot online only while it's on, just like Jellyfin. Your phone and
-> other PCs then connect to it.
+> **Marquee comes in two parts.**
+> - **The Marquee server** does the work. It records plays, reads the drives and keeps your Discord
+>   bot online. It runs next to Jellyfin and stays on.
+> - **The Marquee apps** for Windows and Android are how you see it and control it, from any PC or
+>   phone at home.
 
 **You need:** Jellyfin 10.10 or newer · a Jellyfin admin account · Windows 10 or 11, or Docker · a
 Discord server, only for the bot.
 
-Pick by where your Jellyfin runs. **On a Windows PC:** get the Windows app. **On a NAS, Unraid or a
-Linux server:** run Marquee in Docker next to it, then use the Windows app to set it up.
+Where the server goes depends on where Jellyfin runs:
+
+| Jellyfin runs on | What to install |
+|---|---|
+| **Your Windows PC** | Just the [Windows app](#windows). It runs the server inside itself, bot included, so there's nothing else to set up. Everything stays online while that PC is on. |
+| **A NAS, Unraid or a Linux server** (often in Docker) | The [Docker image](#docker) on that machine, next to Jellyfin. Then the Windows or Android app on any PC or phone, connected to it. |
 
 > [!NOTE]
 > The console opens only in the Marquee apps for Windows and Android. A web browser pointed at
 > Marquee just shows where to get them.
 
+<a id="windows"></a>
 ### 🪟 Windows
 
 Download the installer from [the latest release](https://github.com/DesyncStudios/Marquee/releases/latest)
 (`MarqueeSetup-<version>.exe`, or `Marquee-Portable.exe` if you'd rather not install it) and run it.
-Marquee finds Jellyfin on this PC. Sign in with your Jellyfin admin account, and that's it.
+If Jellyfin is on this PC, Marquee finds it. Sign in with your Jellyfin admin account, and that's it.
+If your Marquee server runs in Docker, the app finds that server on your network instead. Pick it
+and sign in.
 
 Windows 10 (1809 or later) and 11, 64-bit. No admin rights needed.
 
@@ -134,7 +143,8 @@ Android 8 or newer. The APK is signed with this key (SHA-256):
 <a id="docker"></a>
 ### 🐳 Docker
 
-For a NAS, Unraid, Synology, TrueNAS or any Linux server, on the machine that runs Jellyfin:
+For a NAS, Unraid, Synology, TrueNAS or any Linux server. Run it on the same machine as Jellyfin,
+so Marquee can read that machine's drives:
 
 ```yaml
 services:
