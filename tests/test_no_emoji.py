@@ -23,8 +23,8 @@ EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿⬀-⯿⌀-⏿️‍]")
 WRITERS = sorted(ROOT.glob("app/bot/*.py")) + [ROOT / p for p in (
     "app/webhooks.py", "app/discord_shared.py", "app/discord_shared_post.py", "app/discord_relay.py",
     "app/stats/health.py", "app/stats/backup_task.py", "app/alerts.py", "app/render/embed.py",
-    "app/render/restyle.py", "app/models.py",
-)]
+    "app/render/restyle.py", "app/models.py", "app/updates.py",
+)] + sorted(ROOT.glob("app/arr/*.py"))
 
 
 @pytest.mark.parametrize("path", WRITERS, ids=lambda p: str(p.relative_to(ROOT)))

@@ -1,0 +1,27 @@
+# Changelog
+
+A short summary of each Marquee release. The full notes and downloads are on
+[Releases](https://github.com/DesyncStudios/Marquee/releases).
+
+## 1.0.2 (2026-11-29)
+
+- **Notifications from Sonarr and Radarr.** New shows, seasons, episodes and movies are posted to
+  Discord as they arrive, in the channels you already use. Set it up on the Discord page.
+- **Update notices.** The console tells you when there's a new version, with the release notes and
+  the steps to copy (Settings → Updates). You can turn the daily check off.
+- **Updates without a version to type.** Docker installs use the `:latest` image: in Portainer,
+  **Update the stack** with **Re-pull image** on, or `docker compose pull` and `docker compose up -d`.
+- **One-tap updates on Android.**
+- Discord webhook addresses stay private: the console shows the channel's name, never the address.
+
+## 1.0.1 (2026-11-29)
+
+- Marquee switches itself to its own Jellyfin API key, so it no longer shows on Jellyfin's Devices
+  page.
+- A plain message when Discord turns the bot's token down, with how to reset it.
+- Repository links fixed.
+
+## 1.0.0 (2026-11-29)
+
+- First release: live now playing, history and statistics, your own Discord bot, server health and
+  admin, the Windows app and the Android app.

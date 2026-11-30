@@ -26,7 +26,8 @@
 
 **Your Jellyfin server, live.** Marquee watches your Jellyfin server for you. It shows who's watching
 right now, keeps every play in its own history, tells you before a drive fails, and runs your own
-Discord bot, which keeps live Now Playing cards in your server's channel.
+Discord bot, which keeps live Now Playing cards in your server's channel and posts what's new from
+Sonarr and Radarr.
 
 Install it on Windows in a minute, or in Docker next to Jellyfin, then open it from the Marquee app
 on Windows or Android. Free for home use, it runs on your own machine, and there's no account.
@@ -39,9 +40,10 @@ Most Jellyfin admins stitch together a stats tool, a plugin, a Discord bot and a
 Marquee does all of it with one install and one small database file, and there's nothing to add to
 Jellyfin.
 
-## 🎬 What it does
+<a id="features"></a>
+## 🎬 Features
 
-<p align="center"><img src="docs/img/what-it-does.png" alt="Live now playing, history and statistics, the Discord bot, server health, server admin and the apps" width="100%"></p>
+<p align="center"><img src="docs/img/what-it-does.png" alt="Live now playing, history and statistics, the Discord bot, notifications, server health, server admin, updates and the apps" width="100%"></p>
 
 - 📺 **Live now playing.** Every stream with its poster, progress, quality and device: direct play
   or transcoding, at a glance.
@@ -51,10 +53,15 @@ Jellyfin.
 - 🤖 **Your own Discord bot.** Now Playing, Server health and Storage posts that keep themselves up
   to date in your channel, set up in a few guided steps. Design your own panels with a live
   preview, plus slash commands and webhooks.
+- 🔔 **Notifications.** New shows, seasons, episodes and movies from Sonarr and Radarr, posted to
+  Discord as they arrive, in the channels you already use. Set it up on the Discord page.
 - 🩺 **Server health.** Drive health, free space and Jellyfin's status, with an alert in Discord the
   moment something changes.
 - 🛠️ **Server admin.** Run Jellyfin's tasks, scan libraries, restart Jellyfin, back up Marquee, and
   approve requests from Seerr (Jellyseerr or Overseerr), all from one place.
+- 🔁 **Updates.** Marquee tells you when there's a new version. On Docker it's one step: every
+  install uses the `:latest` image, so you **Update the stack** with **Re-pull image** on. The
+  Windows app updates itself, and Android updates in one tap.
 - 📱 **In your tray and in your pocket.** A Windows app that lives in your tray, and an Android app
   with home-screen widgets. The iPhone app is next.
 
@@ -218,10 +225,16 @@ Every click, the Docker way and troubleshooting: [docs/discord-bot.md](docs/disc
 
 - **Windows app:** it tells you in the tray and in Settings → Updates. Click **Install**. Your data
   stays.
-- **Docker:** run `docker compose pull`, then `docker compose up -d`. Your data stays in your
-  `marquee-data` folder.
-- **Android:** the app tells you. Download the new APK and open it. It installs over the old one and
-  keeps your settings.
+- **Docker:** it's one click or two commands, with no version to type, because every install uses
+  the `:latest` image. The console tells you when there's a new version (Settings → Updates).
+  - Portainer: Stacks, your Marquee stack, **Update the stack** with **Re-pull image** on.
+  - Docker Compose: `docker compose pull`, then `docker compose up -d`.
+  - If your image line names a version, change it to `:latest` once.
+
+  Your data stays in your `marquee-data` folder. Marquee can't update itself: it has no access to
+  Docker, on purpose.
+- **Android:** the app tells you, and one tap downloads and installs the new version over the old
+  one. Your settings stay.
 
 </details>
 
@@ -276,6 +289,8 @@ Every click, the Docker way and troubleshooting: [docs/discord-bot.md](docs/disc
 | <img src="docs/img/screen-discord-setup.png" alt="The Discord page's guided steps for your own bot" width="100%"><br>**Discord page:** your bot, set up in a few guided steps | <img src="docs/img/screen-discord-channel.png" alt="Live Now Playing and Server health posts in a Discord channel" width="100%"><br>**In Discord:** live posts in a channel |
 | <img src="docs/img/screen-android-home.png" alt="Marquee's Home page in the Android app" width="260"><br>**Android:** Home on your phone | <img src="docs/img/screen-android-widgets.png" alt="Android widgets: stats, now playing and recently added" width="260"><br>**Android widgets:** stats, now playing, recently added |
 
+<p align="center"><img src="docs/img/screen-notifications.png" alt="Notifications on the Discord page: Sonarr and Radarr connected, and a New series post as it looks in Discord" width="70%"><br><b>Notifications:</b> Sonarr and Radarr, posted to Discord as things arrive</p>
+
 ## 🧭 How it fits together
 
 <p align="center"><img src="docs/img/how-it-fits.png" alt="Jellyfin, Marquee on the Jellyfin machine, and the Windows app, the Android app and Discord" width="100%"></p>
@@ -323,9 +338,13 @@ one Marquee and it always comes from here. Got an idea? Open an issue. See
 
 <br>
 
-No. There's no telemetry and no account. Marquee only talks to your Jellyfin, and to Discord, Seerr
-and webhooks if you add them. The Windows and Android apps ask GitHub once a day whether there's a
-new version. Posters on Seerr requests load from TMDB, as they do in Seerr itself.
+No. There's no telemetry and no account. Marquee only talks to your Jellyfin, and to Discord, Seerr,
+Sonarr, Radarr and webhooks if you add them. Posters on Seerr requests load from TMDB, as they do in
+Seerr itself.
+
+Once a day, Marquee asks GitHub whether there's a new version: the server, the Windows app and the
+Android app. It's one plain request for the latest release, with nothing about you or your server in
+it. You can turn the server's check off in Settings → Updates.
 
 </details>
 
@@ -344,7 +363,7 @@ Jellyfin screens, needs a small plugin.
 
 <br>
 
-From 1.0.1 it isn't. Marquee always reads Jellyfin with its own API key, and API keys never show
+It shouldn't be. Marquee always reads Jellyfin with its own API key, and API keys never show
 up under Devices. If an older setup connected Marquee with a sign-in instead, Marquee switches
 itself to its own "Marquee" API key when it starts, checks the key works, and only then signs the
 old sign-in out, which removes the Devices entry. If it can't switch, for example because the
@@ -434,13 +453,17 @@ Question. [Contributing](CONTRIBUTING.md) shows where to find your version and t
 
 </details>
 
+## 📰 What's changed
+
+Every release's notes are on [Releases](https://github.com/DesyncStudios/Marquee/releases), and
+[CHANGELOG.md](CHANGELOG.md) has a short summary of each version.
+
 ## 🗺️ Roadmap
 
 What Desync Studios is looking at next. There are no dates and nothing here is promised. Each idea
 has an issue: give it a 👍 to vote, because the count decides what gets built first.
 
 - Invites and accounts: invite links that create Jellyfin users, with expiry and a welcome page
-- "New on the server" posts in Discord when movies and episodes arrive
 - Requests from Discord through Seerr
 - A "leaving soon" report of what nobody watches
 - A year in review for every user

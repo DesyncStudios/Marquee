@@ -17,7 +17,7 @@ DESKTOP = "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Edg/131.0 MarqueeDes
 ANDROID = "Mozilla/5.0 (Linux; Android 16; wv) AppleWebKit/537.36 Chrome/131.0 Mobile MarqueeAndroid/5.0"
 BROWSER = "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"
 CONSOLE_PAGES = ["/", "/live", "/activity", "/libraries", "/users", "/statistics", "/seerr", "/discord",
-                 "/broadcast", "/settings", "/docs", "/about", "/item/abc", "/user/u1", "/library/Movies", "/ip/1.2.3.4"]
+                 "/arrivals", "/broadcast", "/settings", "/docs", "/about", "/item/abc", "/user/u1", "/library/Movies", "/ip/1.2.3.4"]
 
 
 @pytest.fixture(autouse=True)

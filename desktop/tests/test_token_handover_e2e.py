@@ -19,7 +19,7 @@ import pytest
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path[:0] = [str(HERE.parent), str(ROOT), str(ROOT / "tests")]
-os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp(prefix="marquee-test-"))
+# The throwaway data folder (never the real %LOCALAPPDATA%\Marquee) is set in conftest.py.
 import marquee_desktop as md  # noqa: E402
 
 helpers = pytest.importorskip("test_setup_api")

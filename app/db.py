@@ -27,6 +27,9 @@ class Database:
         self._conn: aiosqlite.Connection | None = None
         self._lock = asyncio.Lock()
         self._key_touched: dict[int, float] = {}  # api key id -> when "last used" was last written
+        # (encode, decode) for webhook addresses at rest; the desktop app sets DPAPI here
+        # (AppState). Without one, addresses are stored as they are.
+        self.secret_codec = None
 
     async def connect(self) -> None:
         os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
@@ -175,6 +178,7 @@ class Database:
             "ALTER TABLE playbacks ADD COLUMN season_id TEXT",
             "ALTER TABLE playbacks ADD COLUMN series_id TEXT",
             "ALTER TABLE item_library ADD COLUMN genres TEXT",
+            "ALTER TABLE webhooks ADD COLUMN filters TEXT",   # JSON: arr_arrival's source and tags
         ):
             try:
                 await self.conn.execute(stmt)
@@ -434,7 +438,7 @@ class Database:
 
     # -------------------------------------------------------------- webhooks
     _WH_FIELDS = ("name", "url", "method", "enabled", "trigger_type", "event_type",
-                  "schedule", "headers", "payload", "retry_on_failure", "max_retries")
+                  "schedule", "headers", "payload", "retry_on_failure", "max_retries", "filters")
 
     async def list_webhooks(self) -> list[dict]:
         async with self._lock:
@@ -487,26 +491,49 @@ class Database:
             await self.conn.execute("UPDATE webhooks SET last_triggered = ? WHERE id = ?", (_now(), wid))
             await self.conn.commit()
 
-    @staticmethod
-    def _webhook_vals(d: dict) -> tuple:
+    def _encode_url(self, url: str) -> str:
+        return self.secret_codec[0](url) if (self.secret_codec and url) else url
+
+    def _decode_url(self, url: str) -> str:
+        return self.secret_codec[1](url) if (self.secret_codec and url) else url
+
+    async def recode_webhook_urls(self) -> int:
+        """Store every webhook address through the codec (once, after DPAPI came in). Returns how many."""
+        if not self.secret_codec:
+            return 0
+        async with self._lock:
+            cur = await self.conn.execute("SELECT id, url FROM webhooks")
+            rows = await cur.fetchall()
+            n = 0
+            for r in rows:
+                plain = self._decode_url(r["url"])
+                stored = self._encode_url(plain)
+                if stored != r["url"] and not str(r["url"]).startswith("dpapi:"):
+                    await self.conn.execute("UPDATE webhooks SET url = ? WHERE id = ?", (stored, r["id"]))
+                    n += 1
+            await self.conn.commit()
+        return n
+
+    def _webhook_vals(self, d: dict) -> tuple:
         return (
-            d.get("name") or "", d.get("url") or "", d.get("method") or "POST",
+            d.get("name") or "", self._encode_url(d.get("url") or ""), d.get("method") or "POST",
             int(bool(d.get("enabled", True))), d.get("trigger_type") or "event",
             d.get("event_type"), d.get("schedule"),
             json.dumps(d.get("headers")) if d.get("headers") else None,
             json.dumps(d.get("payload")) if d.get("payload") else None,
             int(bool(d.get("retry_on_failure", False))), int(d.get("max_retries") or 3),
+            json.dumps(d.get("filters")) if d.get("filters") else None,
         )
 
-    @staticmethod
-    def _webhook_row(row: aiosqlite.Row) -> dict:
+    def _webhook_row(self, row: aiosqlite.Row) -> dict:
         return {
-            "id": row["id"], "name": row["name"], "url": row["url"], "method": row["method"],
+            "id": row["id"], "name": row["name"], "url": self._decode_url(row["url"]), "method": row["method"],
             "enabled": bool(row["enabled"]), "trigger_type": row["trigger_type"],
             "event_type": row["event_type"], "schedule": row["schedule"],
             "headers": json.loads(row["headers"]) if row["headers"] else None,
             "payload": json.loads(row["payload"]) if row["payload"] else None,
             "retry_on_failure": bool(row["retry_on_failure"]), "max_retries": row["max_retries"],
+            "filters": json.loads(row["filters"]) if "filters" in row.keys() and row["filters"] else None,
             "last_triggered": row["last_triggered"],
             "created_at": row["created_at"], "updated_at": row["updated_at"],
         }

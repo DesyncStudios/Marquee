@@ -130,8 +130,9 @@ public class AboutActivity extends Activity {
         LinearLayout copy = K.col(this);
         copy.addView(K.section(this, "04", "This copy", null, null));
         if (!BuildInfo.UPDATE_REPO.isEmpty()) {
+            copy.addView(link("Check for updates", v -> checkNow()), K.margins(K.lp(K.MATCH, K.WRAP), 0, 8, 0, 0));
             copy.addView(link("Releases on GitHub", v -> WebActivity.outside(this, BuildInfo.REPO_URL + "/releases")),
-                    K.margins(K.lp(K.MATCH, K.WRAP), 0, 8, 0, 0));
+                    K.margins(K.lp(K.MATCH, K.WRAP), 0, 4, 0, 0));
         }
         copy.addView(K.text(this, "Signing certificate (SHA-256)", 13, K.MUTED, K.REGULAR), K.margins(K.lp(K.WRAP, K.WRAP), 0, 10, 0, 0));
         TextView cert = K.mono(this, certificate(), 12, K.INK);
@@ -199,6 +200,29 @@ public class AboutActivity extends Activity {
     }
 
     /** The app's own signing certificate, as people check it against the release notes. */
+    /** Ask GitHub now; a newer release shows on Home with its Update button. */
+    private void checkNow() {
+        Notice.show(this, "Checking GitHub for a newer Marquee…", K.INFO);
+        new Thread(() -> {
+            Updates.Check r = Updates.check(getApplicationContext());
+            if (r.release != null) {
+                Updates.undismiss(getApplicationContext());
+            }
+            runOnUiThread(() -> {
+                if (isFinishing()) {
+                    return;
+                }
+                if (r.error != null) {
+                    Notice.show(this, r.error, K.WARN);
+                } else if (r.release != null) {
+                    Notice.show(this, "Marquee " + r.release.version + " is out. Update it from Home.", K.OK);
+                } else {
+                    Notice.show(this, "This is the newest Marquee (" + BuildInfo.VERSION + ").", K.OK);
+                }
+            });
+        }, "marquee-update-check").start();
+    }
+
     private String certificate() {
         try {
             Signature[] sigs;

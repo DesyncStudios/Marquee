@@ -12,6 +12,11 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
+; The numeric x.x.x.x form for the file's version info (a beta like 1.1.0b1 is 1.1.0.1):
+; Inno Setup only takes digits there. build.ps1 passes it; it defaults to AppVersion.
+#ifndef FileVersion
+  #define FileVersion AppVersion
+#endif
 #define AppName "Marquee"
 #define AppExe "Marquee.exe"
 
@@ -23,7 +28,7 @@ AppVerName={#AppName} {#AppVersion}
 AppPublisher=Desync Studios
 AppCopyright=© 2026 Desync Studios
 AppComments=A live admin console and Discord bot for your Jellyfin server
-VersionInfoVersion={#AppVersion}
+VersionInfoVersion={#FileVersion}
 VersionInfoDescription=Marquee Setup
 VersionInfoProductName={#AppName}
 DefaultDirName={autopf}\{#AppName}

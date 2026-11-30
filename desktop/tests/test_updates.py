@@ -123,6 +123,29 @@ def test_compare(a, b, want):
     assert updates.compare(a, b) == want
 
 
+@pytest.mark.parametrize("a,b,want", [
+    ("1.1.0", "1.1.0b1", 1), ("1.1.0b1", "1.0.1", 1), ("1.1.0", "1.0.1", 1),        # a beta sits between
+    ("1.1.0b2", "1.1.0b1", 1), ("1.1.0-beta.2", "1.1.0-beta.1", 1),                  # betas by number
+    ("1.1.0", "1.1.0-beta.1", 1), ("1.1.0b1", "1.1.0-beta.1", 0), ("1.1.0-beta1", "1.1.0b1", 0),  # both spellings
+    ("1.1.0rc1", "1.1.0b9", 1), ("1.1.0b1", "1.1.0a3", 1), ("1.1.0.dev2", "1.1.0a1", -1),       # dev < a < b < rc
+    ("1.1.0rc2", "1.1.0", -1), ("v1.1.0b1", "1.1.0b1", 0), ("1.1.1b1", "1.1.0", 1),
+])
+def test_compare_knows_pre_releases(a, b, want):
+    assert updates.compare(a, b) == want
+    assert updates.compare(b, a) == -want
+
+
+def test_the_real_release_is_offered_to_someone_on_its_beta(gh, tmp_path):
+    """The user runs a local 1.1.0b1 build; when 1.1.0 is published, the app offers it.
+    While GitHub's latest is still 1.0.1, the beta stays quiet."""
+    gh.publish("1.0.1")
+    u, found, _ = make(tmp_path, current="1.1.0b1")
+    assert u.check(manual=True)["state"] != "available" and found == []
+    gh.publish("1.1.0")
+    st = u.check(manual=True)
+    assert st["state"] == "available" and st["version"] == "1.1.0" and found == ["1.1.0"]
+
+
 def test_pick_release_takes_newest_setup_from_this_repo_only():
     rel = {"html_url": f"https://github.com/{REPO}/releases/tag/v0.3.0", "body": "x" * 5000, "assets": [
         {"name": "MarqueeSetup-0.2.0.exe", "size": 5, "browser_download_url": f"https://github.com/{REPO}/releases/download/a/MarqueeSetup-0.2.0.exe"},
@@ -548,3 +571,18 @@ def test_the_repository_name_is_matched_without_case():
     assert got and got["version"] == "9.9.9" and got["url"].startswith("https://github.com/desyncstudios/"), got
     assert got["page"] == "https://github.com/desyncstudios/marquee/releases/tag/v9.9.9"
     assert updates.pick_release({"assets": rel["assets"][1:]}, "DesyncStudios/Marquee") is None, "another repository's file never"
+
+
+def test_a_saved_update_from_another_repository_is_never_offered(gh, tmp_path):
+    """2026-11-29: a test once left a "2.0.0 is available" for another repository in the real
+    settings, and the app would have offered it. A saved update counts only when a check of this
+    app's own repository saved it."""
+    gh.publish("2.0.0")
+    u, _, _ = make(tmp_path, current="1.0.0")
+    assert u.check()["state"] == "available" and u.pending()["version"] == "2.0.0"
+    u.prefs["update"]["repo"] = "elsewhere/other"          # saved while the app used another repository
+    assert u.pending() is None and u.status().get("state") != "available"
+    u.prefs["update"]["repo"] = REPO.upper()                 # this repository, in any spelling
+    assert u.pending() and u.pending()["version"] == "2.0.0"
+    del u.prefs["update"]["repo"]                            # saved by hand, not by a check
+    assert u.pending() is None

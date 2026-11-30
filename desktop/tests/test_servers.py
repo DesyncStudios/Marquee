@@ -18,7 +18,7 @@ import pytest
 HERE = Path(__file__).resolve().parent
 DESKTOP = HERE.parent
 sys.path[:0] = [str(DESKTOP), str(DESKTOP.parent)]
-os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp(prefix="marquee-test-"))
+# The throwaway data folder (never the real %LOCALAPPDATA%\Marquee) is set in conftest.py.
 
 import marquee_desktop as md  # noqa: E402
 import servers  # noqa: E402

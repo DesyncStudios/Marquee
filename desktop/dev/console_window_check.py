@@ -243,13 +243,16 @@ class OldFront:
     BOT_OFFLINE = ("Your own Discord bot isn't online, so Marquee can't take this panel's message down in "
                    "Discord. Start the bot first, or remove it anyway and delete the message in Discord yourself.")
 
-    def __init__(self, upstream: str) -> None:
+    def __init__(self, upstream: str, api: int | None = 1, version: str = "1.0.1") -> None:
+        """``api``/``version``: what its /api/identity says (an older server: api 1, 1.0.1),
+        so a newer app is checked against it; None passes the real server's answer through."""
         import http.server
         import threading as th
 
         import httpx
 
         self.pages: list[str] = []
+        self.identity: dict = {}
         self.bearer = 0
         self.discord_writes: list[str] = []
         self.panel_deletes: list[str] = []
@@ -273,6 +276,20 @@ class OldFront:
                 if (self.headers.get("Authorization") or "").startswith("Bearer "):
                     me.bearer += 1
                 path_only = self.path.split("?")[0]
+                if path_only == "/api/identity" and api is not None:   # an older server, as far as anyone asks
+                    try:
+                        ident = httpx.get(upstream + self.path, timeout=10).json()
+                    except (httpx.HTTPError, ValueError):
+                        ident = {}
+                    ident.update(api=api, version=version)
+                    me.identity = ident
+                    data = json.dumps(ident).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
                 canned_panels = {"/api/panels": me.PANELS, "/api/channels": me.CHANNELS, "/api/templates": []}
                 if self.command == "GET" and path_only in canned_panels or path_only.startswith("/api/panels/"):
                     if path_only.startswith("/api/panels/"):
@@ -436,6 +453,39 @@ def discord_checks(cdp, pics: Path, old) -> None:
     check(old.discord_writes == [], f"Discord: nothing was sent to the bot ({old.discord_writes})")
 
 
+def arr_checks(cdp, pics: Path, where: str, shown: bool) -> None:
+    """Notifications (Sonarr & Radarr) sits under the Discord page, with no menu item of its own.
+    A 1.0.2 server (identity api 2) gets its sections; an older one (api 1) gets the console's own
+    one-line gate (AR_NEEDS, read from the page, so the wording isn't copied here)."""
+    nav = cdp.js("(() => { const n = document.querySelector('.side-item[data-view=\"arr\"], #nav-arr-needs');"
+                 " return !!n && !!n.offsetParent; })()")
+    check(not nav, f"{where}: no Sonarr & Radarr item in the menu")
+    cdp.js("mxGo('discord')")
+    wait_js(cdp, "(() => { const b = document.getElementById('arr-content');"
+                 " return !!b && !!b.offsetParent && !!b.querySelector('.ar-head'); })()", 20)
+    time.sleep(1.5)
+    st = cdp.js("(() => { const b = document.getElementById('arr-content') || document.body;"
+                " b.scrollIntoView({block: 'start'});"
+                " return {text: b.innerText || '', secs: b.querySelectorAll('.ar-sec').length,"
+                " inDiscord: !!b.closest('#view-discord'), needs: typeof AR_NEEDS === 'string' ? AR_NEEDS : '',"
+                " api: typeof AR_API === 'undefined' ? null : AR_API}; })()") or {}
+    time.sleep(0.8)
+    m = cdp.js(MEASURE)
+    cdp.shot(pics / f"notifications-{where.replace(' ', '-')}.png")
+    gated = bool(st.get("needs")) and st["needs"] in st.get("text", "")
+    ok = measure_ok(m) and st.get("inDiscord") and "Notifications" in st.get("text", "")
+    if shown:
+        check(ok and not gated and st.get("secs", 0) > 0,
+              f"{where}: Discord shows Notifications (Sonarr & Radarr), {st.get('secs')} sections "
+              f"(api {st.get('api')}; {m['w']}x{m['h']}, no scrollbars)")
+    else:
+        check(ok and gated and not st.get("secs"),
+              f"{where}: Discord's Notifications says \"{st.get('needs')}\" "
+              f"(api {st.get('api')}; {m['w']}x{m['h']}, no scrollbars)")
+    cdp.js("mxGo('dashboard')")
+    time.sleep(1.5)
+
+
 def panels_checks(cdp, pics: Path, old) -> None:
     """The own bot's Panels page: deleting a panel while that bot is offline is refused, and the
     console says why with Remove anyway / Keep the panel. "Keep the panel" is pressed; nothing is removed."""
@@ -548,6 +598,7 @@ def server_window_checks(app, cdp, dbg: int, mq: str, pics: Path, old=None, log_
     if old is not None:
         discord_checks(cdp, pics, old)
         panels_checks(cdp, pics, old)
+        arr_checks(cdp, pics, "server", shown=old.identity.get("api", 1) >= 2)
         cdp.js("mxGo('dashboard')")
         time.sleep(2)
 
@@ -658,6 +709,10 @@ def main() -> int:
         cdp = CDP(page["webSocketDebuggerUrl"])
         wait_js(cdp, "!!document.querySelector('.side-item') && !!document.getElementById('tb-q')", 60)
         console_ok = window_agent(cdp, "server")
+        from app import __version__ as app_ver
+        check(console_ok and old.identity.get("api") == 1,
+              f"server: this app ({app_ver}) works with an older server (its identity says api "
+              f"{old.identity.get('api')}, Marquee {old.identity.get('version')})")
         where = cdp.js("location.origin") or ""
         check(console_ok and where not in (srv, mq) and "OLD CONSOLE" not in (cdp.js("document.body.innerText") or ""),
               f"server: the window shows the app's own console ({where}), the new design, not the server's old pages")
@@ -695,6 +750,8 @@ def main() -> int:
         cdp = shell   # the same window, on its way to the console
         wait_js(cdp, "!!document.querySelector('.side-item') && !!document.getElementById('tb-q')", 120)
         local_ok = window_agent(cdp, "this PC")
+        if local_ok:
+            arr_checks(cdp, pics, "this PC", shown=True)
         where = cdp.js("location.origin") or ""
         check(local_ok and not where.endswith(f":{lp}"),
               f"this PC: the window shows the app's own console ({where}), not the pages of Marquee on port {lp}")

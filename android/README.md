@@ -2,7 +2,7 @@
 
 Marquee on your phone, as a native app: what's playing, the drives, the
 Discord bot and the controls you need away from your PC. App ID `app.marquee`,
-Android 8 and newer. Version 1.0.1. Made by Desync Studios.
+Android 8 and newer. Version 1.0.2. Made by Desync Studios.
 
 ## The app
 
@@ -111,8 +111,27 @@ check their download is the real one:
 
 Releases live at https://github.com/DesyncStudios/Marquee/releases. The app
 reads that repository's latest release (`BuildInfo.UPDATE_REPO`) at most once a
-day and offers a newer `Marquee-Android-<version>.apk` on Home, so every
-release must attach the APK under exactly that name.
+day (or when About → Check for updates is pressed) and offers a newer
+`Marquee-Android-<version>.apk` on Home, so every release must attach the APK
+under exactly that name. Versions compare with pre-releases before their
+release: `1.1.0` > `1.1.0b2` > `1.1.0b1` > `1.0.1` (`1.1.0-beta.2` reads the
+same as `1.1.0b2`). A release marked as a pre-release on GitHub isn't offered.
+
+**One-tap updates** (`Updater`, `UpdateRules`, `UpdateFiles`). Update on Home:
+- downloads the APK inside the app, only from the repository's own release
+  downloads (`…/DesyncStudios/Marquee/releases/download/…`), over HTTPS, and
+  only through GitHub's download hosts on the way;
+- checks its size and SHA-256 against what GitHub publishes: the asset's
+  `digest` (GitHub adds it to every upload), or a `SHA256SUMS.txt` attached to
+  the release. A release with neither isn't installed;
+- checks the APK is `app.marquee`, has a higher versionCode, and is signed with
+  the same certificate as the running copy (the one above);
+- then opens Android's own install screen through `UpdateFiles` (a read-only
+  content provider for the one checked file). The person still confirms
+  there, and Android asks once to let Marquee install apps
+  (`REQUEST_INSTALL_PACKAGES`).
+
+Progress and every problem show in plain words on the same bar.
 
 Installing: open the APK on the phone; Android asks once to allow installs
 from that app (the browser or Files). Later versions install over the old one

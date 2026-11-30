@@ -767,32 +767,101 @@ final class HomeScreen extends Screen {
         }
     }
 
-    /** "Marquee 5.2 is out" when GitHub has a newer release. */
+    /**
+     * "Marquee 1.1.0 is out" when GitHub has a newer release, and Update: the download's
+     * progress, the checks, then Android's install screen (see {@link Updater}).
+     */
     private void bindUpdate() {
         if (updateBar == null) {
             return;
         }
+        final Updater u = Updater.get();
+        u.setListener(this::onUpdater);
         final Updates.Release r = Updates.pending(a);
-        if (r == null) {
+        Updater.State st = u.state;
+        if (r == null && (st == Updater.State.IDLE || st == Updater.State.READY)) {
             updateBar.setVisibility(View.GONE);
             return;
         }
         updateBar.removeAllViews();
         updateBar.setBackground(K.fill(K.SURFACE, 12));
         updateBar.setPadding(K.dp(14), K.dp(6), K.dp(6), K.dp(6));
-        updateBar.addView(K.dot(a, K.SIGNAL, 7, false), K.margins(K.lp(K.dp(7), K.dp(7)), 0, 0, 10, 0));
-        TextView t = K.text(a, "Marquee " + r.version + " is out", 14, K.INK, K.MEDIUM);
+        boolean bad = st == Updater.State.ERROR;
+        updateBar.addView(K.dot(a, bad ? K.WARN : K.SIGNAL, 7, false), K.margins(K.lp(K.dp(7), K.dp(7)), 0, 0, 10, 0));
+        String text, action = null;
+        View.OnClickListener act = null;
+        boolean close = false;
+        switch (st) {
+            case DOWNLOADING:
+                text = "Downloading Marquee " + u.version + (u.percent >= 0 ? " · " + u.percent + "%" : "…");
+                break;
+            case CHECKING:
+                text = "Checking the download…";
+                break;
+            case NEEDS_PERMISSION:
+                text = "Let Marquee install its updates: turn on Allow from this source.";
+                action = "Allow";
+                act = v -> u.allow(a);
+                break;
+            case READY:
+                text = "Marquee " + u.version + " is ready to install";
+                action = "Install";
+                act = v -> u.install(a);
+                break;
+            case ERROR:
+                text = u.error;
+                if (!u.errorPage.isEmpty()) {
+                    final String page = u.errorPage;
+                    action = "Releases";
+                    act = v -> WebActivity.outside(a, page);
+                } else if (r != null) {
+                    action = "Try again";
+                    act = v -> u.start(a, r);
+                }
+                close = true;
+                break;
+            default:
+                text = "Marquee " + r.version + " is out";
+                action = "Update";
+                act = v -> u.start(a, r);
+                close = true;
+        }
+        TextView t = K.text(a, text, bad ? 13 : 14, K.INK, K.MEDIUM);
+        if (bad) {
+            K.lineHeight(t, 18);
+            t.setPadding(0, K.dp(6), 0, K.dp(6));
+        }
         updateBar.addView(t, K.lp(0, K.WRAP, 1f));
-        TextView get = K.button(a, "Download", K.QUIET, 0);
-        get.setTextColor(K.SIGNAL);
-        get.setOnClickListener(v -> WebActivity.outside(a, r.url));
-        updateBar.addView(get, K.lp(K.WRAP, K.dp(40)));
-        ImageView x = K.iconButton(a, R.drawable.i_close, "Not now", v -> {
-            Updates.dismiss(a, r.version);
-            updateBar.setVisibility(View.GONE);
-        });
-        x.setImageTintList(android.content.res.ColorStateList.valueOf(K.SUBTLE));
-        updateBar.addView(x);
+        if (action != null) {
+            TextView go = K.button(a, action, K.QUIET, 0);
+            go.setTextColor(K.SIGNAL);
+            go.setOnClickListener(act);
+            updateBar.addView(go, K.lp(K.WRAP, K.dp(40)));
+        }
+        if (close) {
+            final boolean wasError = bad;
+            ImageView x = K.iconButton(a, R.drawable.i_close, "Not now", v -> {
+                if (wasError) {
+                    u.reset();
+                } else {
+                    Updates.dismiss(a, r.version);
+                    updateBar.setVisibility(View.GONE);
+                }
+            });
+            x.setImageTintList(android.content.res.ColorStateList.valueOf(K.SUBTLE));
+            updateBar.addView(x);
+        }
         updateBar.setVisibility(View.VISIBLE);
+    }
+
+    /** The updater moved on: show it, and open the install screen once it's checked (or allowed). */
+    private void onUpdater() {
+        Updater u = Updater.get();
+        if (u.state == Updater.State.READY && u.takeLaunch()) {
+            u.install(a);
+        } else if (u.state == Updater.State.NEEDS_PERMISSION && u.canInstall(a)) {
+            u.install(a);   // back from Android's settings with installs allowed
+        }
+        bindUpdate();
     }
 }

@@ -70,7 +70,7 @@ $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFile
           "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source }
 if ($iscc) {
-    & $iscc /Q "/DAppVersion=$version" (Join-Path $here 'marquee.iss')
+    & $iscc /Q "/DAppVersion=$version" "/DFileVersion=$($parts -join '.')" (Join-Path $here 'marquee.iss')
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed ($LASTEXITCODE)" }
 } else {
     Write-Warning 'Inno Setup not found: skipped the installer (winget install JRSoftware.InnoSetup).'

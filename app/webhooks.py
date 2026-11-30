@@ -22,8 +22,34 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("marquee.webhooks")
 
-EVENT_TYPES = ("playback_started", "playback_ended", "media_recently_added", "storage_alert")
+EVENT_TYPES = ("playback_started", "playback_ended", "media_recently_added", "storage_alert", "arr_arrival")
+# arr_arrival: "New on the server" from Sonarr/Radarr (app/arr). A webhook's ``filters``
+# ({"source": "sonarr" | "radarr" | "", "tags": [...]}) picks which ones it takes.
 _DISCORD_RE = re.compile(r"discord(?:app)?\.com/api/webhooks/", re.I)
+# Every Discord webhook post reads as Marquee: its name and its avatar (a public file in the repo).
+AVATAR_URL = "https://raw.githubusercontent.com/DesyncStudios/Marquee/main/branding/png/avatar-1024.png"
+TRANSPORT = None   # tests swap in an httpx.MockTransport for the Discord lookup
+
+
+def is_discord(url: str) -> bool:
+    return bool(_DISCORD_RE.search(url or ""))
+
+
+def url_hint(url: str) -> str:
+    """A Discord webhook address with everything after the host hidden: "discord.com/api/webhooks/••••"."""
+    m = re.search(r"(discord(?:app)?\.com/api/webhooks/)\d+", url or "", re.I)
+    return f"{m.group(1)}••••" if m else ""
+
+
+def _scrub(text: str, url: str) -> str:
+    """An error message with the webhook's address (and its token) taken out."""
+    text = str(text or "")
+    if url:
+        text = text.replace(url, "<webhook address>")
+        tail = url.rstrip("/").rsplit("/", 1)[-1]
+        if len(tail) > 16:
+            text = text.replace(tail, "••••")
+    return text
 _TOKEN_RE = re.compile(r"\{\{\s*([\w.]+)\s*\}\}")
 
 # Discord embed accent colours per event.
@@ -101,12 +127,27 @@ def cron_matches(expr: str, dt: datetime) -> bool:
     )
 
 
+def filter_matches(wh: dict, event_type: str, data: dict) -> bool:
+    """Does this webhook take this event? Only arr_arrival has filters: a source ("" = both)
+    and tag labels (none = every tag; else at least one in common, any case)."""
+    if event_type != "arr_arrival":
+        return True
+    f = wh.get("filters") if isinstance(wh.get("filters"), dict) else {}
+    source = str(f.get("source") or "").lower()
+    if source and source != str(data.get("source") or "").lower():
+        return False
+    want = {str(t).strip().lower() for t in f.get("tags") or [] if str(t).strip()}
+    have = {str(t).strip().lower() for t in data.get("tags") or []}
+    return not want or bool(want & have)
+
+
 class WebhookManager:
     def __init__(self, app: "AppState") -> None:
         self.app = app
         self._task: asyncio.Task | None = None
         self._recent_seen: set[str] = set()
         self._recent_primed = False
+        self._where: dict[int, dict] = {}   # webhook id -> its Discord channel and server (no address)
         self._client = httpx.AsyncClient(
             timeout=12,
             limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
@@ -136,6 +177,8 @@ class WebhookManager:
             log.exception("Could not load webhooks for %s", event_type)
             return
         for wh in hooks:
+            if not filter_matches(wh, event_type, data):
+                continue
             self.app.spawn(self._deliver(wh, event_type, data), "marquee-webhook")
 
     async def test(self, wid: int) -> dict:
@@ -149,7 +192,54 @@ class WebhookManager:
             "year": 2026, "added": _now_iso(),
         }
         ev = wh.get("event_type") or "playback_started"
+        if ev == "arr_arrival":
+            from .arr.embed import SAMPLE
+
+            sample = dict(SAMPLE)
         return await self._deliver(wh, ev if wh.get("trigger_type") == "event" else "scheduled", sample, test=True)
+
+    async def discord_info(self, wid: int) -> dict:
+        """Which Discord channel and server a webhook posts to, for the console: GET on the webhook
+        (Discord gives its name and the channel and server ids), names filled in by the bot when
+        it's in that server. Never the address."""
+        wh = await self.app.db.get_webhook(wid)
+        if not wh:
+            return {"ok": False, "error": "That webhook isn't there any more."}
+        url = wh.get("url") or ""
+        if not is_discord(url):
+            return {"ok": False, "error": "That webhook doesn't post to Discord."}
+        try:
+            async with httpx.AsyncClient(transport=TRANSPORT, timeout=10) as c:
+                r = await c.get(url)
+        except httpx.HTTPError:
+            return {"ok": False, "error": "Discord didn't answer just now. Try again in a moment."}
+        if r.status_code in (401, 404):
+            return {"ok": False, "error": "Discord says that webhook doesn't exist any more."}
+        if r.status_code != 200:
+            return {"ok": False, "error": f"Discord answered with error {r.status_code}."}
+        try:
+            d = r.json()
+        except ValueError:
+            return {"ok": False, "error": "Discord sent an answer Marquee couldn't read."}
+        channel_id, guild_id = str(d.get("channel_id") or ""), str(d.get("guild_id") or "")
+        channel = server = ""
+        bot = getattr(self.app, "bot", None)
+        if bot is not None and bot.is_ready():
+            ch = bot.get_channel(int(channel_id)) if channel_id.isdigit() else None
+            g = bot.get_guild(int(guild_id)) if guild_id.isdigit() else None
+            channel = f"#{ch.name}" if ch is not None else ""
+            server = g.name if g is not None else ""
+        info = {"ok": True, "name": str(d.get("name") or ""), "channel": channel, "server": server,
+                "channel_id": channel_id, "server_id": guild_id}
+        self._where[int(wid)] = {k: info[k] for k in ("name", "channel", "server")}
+        return info
+
+    def where(self, wid: int) -> dict | None:
+        """The Discord channel and server last looked up for this webhook, or None."""
+        return self._where.get(int(wid))
+
+    def forget_where(self, wid: int) -> None:
+        self._where.pop(int(wid), None)
 
     # ------------------------------------------------------------- delivery
     async def _deliver(self, wh: dict, event_type: str, data: dict, test: bool = False) -> dict:
@@ -162,6 +252,8 @@ class WebhookManager:
 
         if _DISCORD_RE.search(url):
             body = self._discord_body(event_type, ctx)
+            body.setdefault("username", "Marquee")
+            body.setdefault("avatar_url", AVATAR_URL)
         elif wh.get("payload"):
             body = render_template(wh["payload"], ctx)
         else:
@@ -177,7 +269,8 @@ class WebhookManager:
                     return {"ok": True, "status": r.status_code}
                 last_err = f"HTTP {r.status_code}: {r.text[:200]}"
             except Exception as exc:  # noqa: BLE001
-                last_err = str(exc)
+                last_err = f"{type(exc).__name__}: {exc}"
+            last_err = _scrub(last_err, url)           # the address is a secret: never in a log line
             if i + 1 < attempts:
                 await asyncio.sleep(2 * (i + 1))
         log.warning("Webhook '%s' failed: %s", wh.get("name"), last_err)
@@ -186,6 +279,10 @@ class WebhookManager:
     def _discord_body(self, event_type: str, ctx: dict) -> dict:
         color = _COLORS.get(event_type, _COLORS["scheduled"])
         title = ctx.get("display_title") or ctx.get("item") or "Marquee"
+        if event_type == "arr_arrival":
+            from .arr.embed import discord_body
+
+            return discord_body(ctx)
         if event_type == "storage_alert":
             embed = {"title": ctx.get("title") or "Drive health", "description": ctx.get("text") or "",
                      "color": _SEV_COLORS.get(ctx.get("severity"), _COLORS["scheduled"]),

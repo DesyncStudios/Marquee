@@ -254,6 +254,18 @@ class SettingsIn(BaseModel):
     geolite_db_path: str = ""
     seerr_url: str = ""
     seerr_api_key: str | None = None
+    # Sonarr & Radarr (arrivals posts). A blank key keeps the saved one; None leaves the field alone.
+    sonarr_url: str | None = None
+    sonarr_api_key: str | None = None
+    radarr_url: str | None = None
+    radarr_api_key: str | None = None
+    arrivals_hold_new: bool | None = None
+    arrivals_quiet_days: int | None = None
+    arrivals_series: bool | None = None
+    arrivals_seasons: bool | None = None
+    arrivals_episodes: bool | None = None
+    arrivals_movies: bool | None = None
+    update_check: bool | None = None          # None leaves it alone
 
 
 class WebhookIn(BaseModel):
@@ -268,6 +280,8 @@ class WebhookIn(BaseModel):
     payload: dict | None = None
     retry_on_failure: bool = False
     max_retries: int = 3
+    # arr_arrival only: {"source": "sonarr" | "radarr" | "", "tags": ["tv", ...]} ("" / [] = any)
+    filters: dict | None = None
 
 
 class TemplateIn(BaseModel):
@@ -309,6 +323,9 @@ def _mask_settings(settings: Settings) -> dict:
     data["jellyfin_api_key"] = ""
     data["has_seerr_api_key"] = bool(data.get("seerr_api_key"))
     data["seerr_api_key"] = ""
+    for arr in ("sonarr", "radarr"):
+        data[f"has_{arr}_api_key"] = bool(data.get(f"{arr}_api_key"))
+        data[f"{arr}_api_key"] = ""
     # Discord IDs are bigger than a JavaScript number can hold exactly: send text.
     data["authorized_user_ids"] = [str(i) for i in data.get("authorized_user_ids") or []]
     return data
@@ -1114,6 +1131,16 @@ async def save_settings(body: SettingsIn, state: AppState = Depends(get_state)):
         geolite_db_path=(body.geolite_db_path or "").strip(),
         seerr_url=(body.seerr_url or "").rstrip("/"),
         seerr_api_key=body.seerr_api_key if body.seerr_api_key else current.seerr_api_key,
+        sonarr_url=current.sonarr_url if body.sonarr_url is None else body.sonarr_url.strip().rstrip("/"),
+        sonarr_api_key=body.sonarr_api_key.strip() if body.sonarr_api_key else current.sonarr_api_key,
+        radarr_url=current.radarr_url if body.radarr_url is None else body.radarr_url.strip().rstrip("/"),
+        radarr_api_key=body.radarr_api_key.strip() if body.radarr_api_key else current.radarr_api_key,
+        arrivals_hold_new=current.arrivals_hold_new if body.arrivals_hold_new is None else body.arrivals_hold_new,
+        arrivals_quiet_days=(current.arrivals_quiet_days if body.arrivals_quiet_days is None
+                             else max(1, min(30, int(body.arrivals_quiet_days)))),
+        **{k: (getattr(current, k) if getattr(body, k) is None else getattr(body, k))
+           for k in ("arrivals_series", "arrivals_seasons", "arrivals_episodes", "arrivals_movies")},
+        update_check=current.update_check if body.update_check is None else body.update_check,
     ))
     jellyfin_changed = (new.jellyfin_internal_url, new.jellyfin_api_key) != (
         current.jellyfin_internal_url, current.jellyfin_api_key)
@@ -1133,6 +1160,13 @@ _PATCHABLE = {
     "health_hide_small_arrays", "health_notify_checks",
 }
 
+# The Sonarr & Radarr page saves only its own fields, through /settings/patch.
+_ARR_PATCHABLE = {"sonarr_url", "sonarr_api_key", "radarr_url", "radarr_api_key", "arrivals_hold_new",
+                  "arrivals_quiet_days", "arrivals_series", "arrivals_seasons", "arrivals_episodes",
+                  "arrivals_movies"}
+_PATCHABLE |= _ARR_PATCHABLE
+_PATCHABLE.add("update_check")               # the update notices switch
+
 
 @router.post("/settings/patch")
 async def patch_settings(body: dict, state: AppState = Depends(get_state)):
@@ -1140,6 +1174,16 @@ async def patch_settings(body: dict, state: AppState = Depends(get_state)):
     unknown = sorted(set(body or {}) - _PATCHABLE)
     if unknown:
         raise HTTPException(status_code=400, detail=f"Not patchable here: {', '.join(unknown)}")
+    for k in ("sonarr_api_key", "radarr_api_key"):        # a blank key keeps the saved one
+        if k in updates:
+            v = str(updates[k] or "").strip()
+            if v:
+                updates[k] = v
+            else:
+                updates.pop(k)
+    for k in ("sonarr_url", "radarr_url"):
+        if k in updates:
+            updates[k] = str(updates[k] or "").strip().rstrip("/")
     if "health_alert_channel_id" in updates:
         cid = str(updates["health_alert_channel_id"] or "").strip()
         if cid and not cid.isdigit():
@@ -1152,6 +1196,7 @@ async def patch_settings(body: dict, state: AppState = Depends(get_state)):
     new.health_interval = max(15, min(3600, int(new.health_interval)))
     new.health_temp_warn = max(30, min(80, int(new.health_temp_warn)))
     new.health_space_warn = max(50, min(99, int(new.health_space_warn)))
+    new.arrivals_quiet_days = max(1, min(30, int(new.arrivals_quiet_days)))
     was_live = state.settings.live_sessions
     await state.save_settings(new)
     if state.live is not None and was_live != new.live_sessions:
@@ -1751,25 +1796,56 @@ async def backup_restore_upload(request: Request, state: AppState = Depends(get_
 
 
 # ------------------------------------------------------------------- webhooks
+def _public_webhook(wh: dict | None, state: AppState | None = None) -> dict | None:
+    """A webhook for the console. A Discord address is a secret: it comes back blank, with a hint
+    (``url_hint``: the host and "••••"), ``discord: true`` and ``where`` (its channel and server,
+    once Marquee has looked them up; GET /webhooks/{id}/discord looks them up now). Other
+    addresses come back as they are."""
+    if wh is None:
+        return None
+    from ..webhooks import is_discord, url_hint
+
+    if is_discord(wh.get("url") or ""):
+        mgr = getattr(state, "webhooks", None) if state is not None else None
+        where = mgr.where(wh["id"]) if mgr is not None else None
+        if where is None and mgr is not None and state is not None:
+            state.spawn(mgr.discord_info(wh["id"]), "marquee-webhook-where")   # for the next answer
+        return {**wh, "url": "", "url_hint": url_hint(wh["url"]), "discord": True, "where": where}
+    return {**wh, "url_hint": "", "discord": False, "where": None}
+
+
 @router.get("/webhooks")
 async def webhooks_list(state: AppState = Depends(get_state)):
-    return {"webhooks": await state.db.list_webhooks(), "events": list(_WH_EVENTS)}
+    return {"webhooks": [_public_webhook(w, state) for w in await state.db.list_webhooks()], "events": list(_WH_EVENTS)}
 
 
 @router.post("/webhooks")
 async def webhooks_create(body: WebhookIn, state: AppState = Depends(get_state)):
     _validate_webhook(body)
     wid = await state.db.create_webhook(body.model_dump())
-    return await state.db.get_webhook(wid)
+    return _public_webhook(await state.db.get_webhook(wid), state)
 
 
 @router.put("/webhooks/{wid}")
 async def webhooks_update(wid: int, body: WebhookIn, state: AppState = Depends(get_state)):
-    if not await state.db.get_webhook(wid):
+    current = await state.db.get_webhook(wid)
+    if not current:
         raise HTTPException(404, "Webhook not found")
+    if not body.url.strip():                   # a blank address keeps the saved one (it isn't sent back)
+        body.url = current.get("url") or ""
     _validate_webhook(body)
     await state.db.update_webhook(wid, body.model_dump())
-    return await state.db.get_webhook(wid)
+    if state.webhooks is not None:
+        state.webhooks.forget_where(wid)               # the address may have changed
+    return _public_webhook(await state.db.get_webhook(wid), state)
+
+
+@router.get("/webhooks/{wid}/discord")
+async def webhooks_discord_info(wid: int, state: AppState = Depends(get_state)):
+    """The Discord channel and server a webhook posts to (never its address)."""
+    if state.webhooks is None:
+        raise HTTPException(400, "Webhook manager not running")
+    return await state.webhooks.discord_info(wid)
 
 
 @router.delete("/webhooks/{wid}")
@@ -1795,6 +1871,14 @@ def _validate_webhook(body: WebhookIn) -> None:
         raise HTTPException(422, f"event_type must be one of {_WH_EVENTS}")
     if body.trigger_type == "scheduled" and not (body.schedule or "").strip():
         raise HTTPException(422, "A cron schedule is required for scheduled webhooks")
+    if body.filters is not None:
+        source = body.filters.get("source") or ""
+        tags = body.filters.get("tags") or []
+        if source not in ("", "sonarr", "radarr"):
+            raise HTTPException(422, "From must be Sonarr, Radarr or both")
+        if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+            raise HTTPException(422, "Tags must be a list of tag names")
+        body.filters = {"source": source, "tags": [t.strip() for t in tags if t.strip()][:50]}
 
 
 @router.get("/about")
@@ -2249,6 +2333,8 @@ async def announce(body: AnnounceIn, state: AppState = Depends(get_state)):
 # Kept in their own modules; mounted here so everything stays under /api.
 from .device_api import router as _device_router  # noqa: E402
 from .discord_api import router as _discord_router  # noqa: E402
+from .arr_api import router as _arr_router  # noqa: E402
+from .updates_api import router as _updates_router  # noqa: E402
 from .discord_own_api import router as _discord_own_router  # noqa: E402
 from .discord_shared_api import router as _discord_shared_router  # noqa: E402
 from .setup import router as _setup_router  # noqa: E402
@@ -2256,5 +2342,7 @@ from .setup import router as _setup_router  # noqa: E402
 router.include_router(_device_router)
 router.include_router(_discord_router)
 router.include_router(_discord_own_router)
+router.include_router(_arr_router)
+router.include_router(_updates_router)
 router.include_router(_discord_shared_router)
 router.include_router(_setup_router)

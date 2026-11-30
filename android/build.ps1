@@ -96,10 +96,19 @@ $java = @(Get-ChildItem (Join-Path $here 'src'), "$out\gen" -Recurse -Filter *.j
 # d8 then turns lambdas into code every Android version runs.
 Invoke-Tool 'javac' (@('-encoding', 'UTF-8', '--release', '8', '-Xlint:-options',
     '-classpath', $platform, '-d', "$out\classes") + $java)
-$classes = @(Get-ChildItem "$out\classes" -Recurse -Filter *.class | ForEach-Object FullName)
-Invoke-Tool $d8 (@('--release', '--min-api', $minSdk, '--lib', $platform, '--output', "$out\dex") + $classes)
-
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+# d8 is a .bat, so its command line is capped (8191 characters): one jar of the classes, not every
+# file. Entries named with '/' (this .NET's CreateFromDirectory would write backslashes).
+$jar = [IO.Compression.ZipFile]::Open("$out\classes.jar", 'Create')
+try {
+    $base = (Resolve-Path "$out\classes").Path
+    foreach ($f in Get-ChildItem $base -Recurse -File -Filter *.class) {
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($jar, $f.FullName, $f.FullName.Substring($base.Length + 1).Replace('\', '/'), 'Optimal') | Out-Null
+    }
+} finally {
+    $jar.Dispose()
+}
+Invoke-Tool $d8 @('--release', '--min-api', $minSdk, '--lib', $platform, '--output', "$out\dex", "$out\classes.jar")
 
 # the APK: add the code and the console, align
 $zip = [IO.Compression.ZipFile]::Open("$out\app.unsigned.apk", 'Update')

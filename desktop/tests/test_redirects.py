@@ -24,7 +24,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE.parent.parent)]
-os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp(prefix="marquee-test-"))
+# The throwaway data folder (never the real %LOCALAPPDATA%\Marquee) is set in conftest.py.
 import marquee_desktop as md  # noqa: E402
 
 OPENSSL = next((c for c in (shutil.which("openssl"), r"C:\Program Files\Git\mingw64\bin\openssl.exe",

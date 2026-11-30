@@ -4,17 +4,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Marquee — The One Stop for Admins</title>
-  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=79" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png?v=79" />
-  <link rel="icon" type="image/png" sizes="16x16" href="/static/img/favicon-16.png?v=79" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=82" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png?v=82" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/img/favicon-16.png?v=82" />
   <meta name="theme-color" content="#0B0C0F" />
   <script>(function(){var ok=["graphite","daylight","carbon","aurora","nebula","emerald","sunset","crimson","mono"],t="graphite";try{t=localStorage.getItem("marquee_theme")||"graphite";if(!localStorage.getItem("marquee_mix")){if(t==="carbon")t="graphite";localStorage.setItem("marquee_theme",t);localStorage.setItem("marquee_mix","1");}}catch(e){}if(ok.indexOf(t)<0)t="graphite";document.documentElement.setAttribute("data-theme",t);})();</script>
   <!-- Every font is served by Marquee itself (Geist, in mix.css): the console
        makes no calls to font hosts. -->
-  <link rel="stylesheet" href="/static/styles.css?v=79" />
-  <link rel="stylesheet" href="/static/mix.css?v=79" />
-  <link rel="stylesheet" href="/static/mix-app.css?v=79" />
-  <link rel="stylesheet" href="/static/mix-pages.css?v=79" />
+  <link rel="stylesheet" href="/static/styles.css?v=82" />
+  <link rel="stylesheet" href="/static/mix.css?v=82" />
+  <link rel="stylesheet" href="/static/mix-app.css?v=82" />
+  <link rel="stylesheet" href="/static/mix-pages.css?v=82" />
 </head>
 <body data-type="now_playing" data-np-layout="cards">
   <div class="app">
@@ -31,10 +31,11 @@
         <button class="side-item" data-view="server"><span class="ic-slot" data-icon="server"></span> Live server <span class="mq-live" id="nav-live" aria-hidden="true"></span></button>
         <button class="side-item" data-view="discord"><span class="ic-slot" data-icon="message"></span> Discord</button>
         <button class="side-item" data-view="broadcast"><span class="ic-slot" data-icon="megaphone"></span> Broadcast</button>
-        <button class="side-item" data-view="settings"><span class="ic-slot" data-icon="settings"></span> Settings</button>
+        <button class="side-item" data-view="settings"><span class="ic-slot" data-icon="settings"></span> Settings<i class="upd-dot" id="nav-upd-dot" hidden aria-hidden="true"></i></button>
         <button class="side-item" data-view="documentation"><span class="ic-slot" data-icon="help"></span> Help and about</button>
         <button class="side-item side-hidden" data-view="about"><span class="ic-slot" data-icon="star"></span> About</button>
       </nav>
+      <button class="upd-note" id="upd-note" type="button" hidden><b><i aria-hidden="true"></i><span id="upd-note-t">A newer Marquee is available</span></b><span>See what's new</span></button>
       <button class="rail-server" id="rail-server" type="button" title="Open Live server">
         <b><i class="dot" id="rs-dot"></i><span id="rs-name">Marquee</span></b>
         <small id="rs-jf">Connecting to Jellyfin…</small>
@@ -76,7 +77,7 @@
         <button class="subtab" data-sub="webhooks">Webhooks</button>
       </div>
     <!-- ===================== DISCORD (the simple page, shared bot) ===================== -->
-    <section id="view-discord" class="view"><div id="discord-simple"></div></section>
+    <section id="view-discord" class="view"><div id="discord-simple"></div><div id="arr-content" class="dz-arr"></div></section>
 
     <!-- ============================ HOME ============================ -->
     <section id="view-dashboard" class="view active">
@@ -309,7 +310,7 @@
             <div class="hero-label">Live preview <span class="muted" id="hero-note">· real data from your server</span></div>
             <div class="discord-stage">
               <div class="dc-msg">
-                <img class="dc-avatar" src="/static/img/marquee-icon-compact.svg?v=79" alt="" />
+                <img class="dc-avatar" src="/static/img/marquee-icon-compact.svg?v=82" alt="" />
                 <div class="dc-content">
                   <div class="dc-head"><span class="dc-name">Marquee</span><span class="dc-bot">APP</span><span class="dc-time">today at 12:00</span></div>
                   <div id="discord-preview"></div>
@@ -428,6 +429,7 @@
         <button class="set-tab" data-settab="tasks"><span data-icon="clock"></span> Tasks</button>
         <button class="set-tab" data-settab="maintenance"><span data-icon="drive"></span> Maintenance</button>
         <button class="set-tab" data-settab="logs"><span data-icon="chart"></span> Logs</button>
+        <button class="set-tab" data-settab="updates" id="set-tab-upd" hidden><span data-icon="refresh"></span> Updates<i class="upd-dot" id="set-upd-dot" hidden aria-hidden="true"></i></button>
       </div>
       <div class="set-sections">
 
@@ -595,6 +597,10 @@
           <div id="logs-view" class="logs"></div>
         </div>
 
+        <div class="set-card upd-card hidden" data-settab="updates" id="upd-card">
+          <div id="upd-view"></div>
+        </div>
+
         <div class="row">
           <button id="btn-save-settings" class="btn primary">Save settings</button>
           <span id="save-result" class="test-result"></span>
@@ -688,8 +694,12 @@
       <div class="field"><label>URL</label><input id="wh-url" placeholder="https://discord.com/api/webhooks/…" /></div>
       <div class="row">
         <div class="field"><label>Trigger</label><select id="wh-trigger"><option value="event">On event</option><option value="scheduled">On schedule (cron)</option></select></div>
-        <div class="field grow wh-event"><label>Event</label><select id="wh-event"><option value="playback_started">Playback started</option><option value="playback_ended">Playback ended</option><option value="media_recently_added">Recently added</option><option value="storage_alert">Drive &amp; RAID alert</option></select></div>
+        <div class="field grow wh-event"><label>Event</label><select id="wh-event"><option value="playback_started">Playback started</option><option value="playback_ended">Playback ended</option><option value="media_recently_added">Recently added</option><option value="storage_alert">Drive &amp; RAID alert</option><option value="arr_arrival">New on the server (Sonarr/Radarr)</option></select></div>
         <div class="field grow wh-sched hidden"><label>Cron <small>(min hour dom mon dow)</small></label><input id="wh-schedule" placeholder="0 9 1 * *" /></div>
+      </div>
+      <div class="row wh-arr hidden">
+        <div class="field"><label>From</label><select id="wh-source"><option value="">Sonarr and Radarr</option><option value="sonarr">Sonarr</option><option value="radarr">Radarr</option></select></div>
+        <div class="field grow"><label>Only these tags <small>(commas between; empty means everything)</small></label><input id="wh-tags" placeholder="tv, anime" /></div>
       </div>
       <div class="row">
         <div class="field"><label>HTTP method</label><select id="wh-method"><option>POST</option><option>PUT</option><option>PATCH</option></select></div>
@@ -718,10 +728,10 @@
     <a href="#" data-tab="server"><span class="ic-slot" data-icon="server"></span>Live</a>
     <a href="#" data-tab="activity"><span class="ic-slot" data-icon="activity"></span>Activity</a>
     <a href="#" data-tab="libraries"><span class="ic-slot" data-icon="film"></span>Library</a>
-    <a href="#" data-tab="more"><span class="ic-slot" data-icon="more"></span>More</a>
+    <a href="#" data-tab="more"><span class="ic-slot" data-icon="more"></span>More<i class="upd-dot" id="more-upd-dot" hidden aria-hidden="true"></i></a>
   </nav>
 
-  <script src="/static/app.js?v=79"></script>
-  <script src="/static/mix.js?v=79"></script>
+  <script src="/static/app.js?v=82"></script>
+  <script src="/static/mix.js?v=82"></script>
 </body>
 </html>

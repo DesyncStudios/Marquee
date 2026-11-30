@@ -91,6 +91,7 @@ const ICONS = {
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
   external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  arrivals: '<path d="M12 3v10M8 9l4 4 4-4"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
 };
 
 // The picker's themes: one look (Graphite is the base), re-coloured. Palettes live in mix.css
@@ -2158,6 +2159,7 @@ function setSettingsTab(name) {
   if (name === "server") loadServerTab();
   if (name === "drives") loadDrivesTab();
   if (name === "tasks") loadLiveStatus();
+  if (name === "updates" && typeof upOpen === "function") upOpen();
 }
 async function loadServerTab() {
   loadSrvSystem();
@@ -2607,8 +2609,18 @@ async function saveToastPreset() {
 }
 
 /* ---- webhooks ---- */
-const WH_EVENT_LABELS = { playback_started: "Playback started", playback_ended: "Playback ended", media_recently_added: "Recently added", storage_alert: "Drive & RAID alert" };
+const WH_EVENT_LABELS = { playback_started: "Playback started", playback_ended: "Playback ended", media_recently_added: "Recently added", storage_alert: "Drive & RAID alert", arr_arrival: "New on the server (Sonarr/Radarr)" };
 let _whEditId = null;
+/* A Discord address is a secret (1.0.2): the server sends a hint instead, and names the channel and server on request. */
+const whIsDiscord = (w) => (typeof w.discord === "boolean" ? w.discord : /discord(app)?\.com\/api\/webhooks\//i.test(w.url || ""));
+const _whWhere = {};
+function whWhereText(w) {
+  if (!whIsDiscord(w)) return w.url || "";
+  const i = (_whWhere[w.id] && _whWhere[w.id].ok !== false ? _whWhere[w.id] : null) || w.where;
+  if (i && i.channel) return i.server ? `${i.channel} · ${i.server}` : i.channel;
+  if (i && i.name) return i.name;
+  return w.url_hint || "Discord channel";
+}
 async function loadWebhooks() {
   const box = $("#webhooks-list");
   if (!box) return;
@@ -2617,27 +2629,37 @@ async function loadWebhooks() {
   const ws = d.webhooks || [];
   if (!ws.length) { box.innerHTML = '<p class="muted">No webhooks yet.</p>'; return; }
   box.innerHTML = ws.map((w) => {
-    const disc = /discord(app)?\.com\/api\/webhooks\//i.test(w.url);
+    const disc = whIsDiscord(w);
     const trig = w.trigger_type === "scheduled" ? `cron ${escapeHtml(w.schedule || "")}` : (WH_EVENT_LABELS[w.event_type] || w.event_type || "event");
     return `<div class="wh-row link" data-wh="${w.id}">
       <span class="wh-dot ${w.enabled ? "on" : ""}"></span>
       <div class="wh-main"><div class="wh-name">${escapeHtml(w.name)} ${disc ? '<span class="pill-sm dir">Discord</span>' : '<span class="pill-sm">Generic</span>'}</div>
-      <div class="muted wh-url">${escapeHtml(w.url)}</div></div>
+      <div class="muted wh-url" data-wh-where="${w.id}">${escapeHtml(whWhereText(w))}</div></div>
       <div class="wh-meta"><span>${escapeHtml(trig)}</span><span class="muted">${w.last_triggered ? "fired " + tsAgo(w.last_triggered) : "never fired"}</span></div>
     </div>`;
   }).join("");
   $$(".wh-row").forEach((r) => (r.onclick = () => { const w = ws.find((x) => x.id == r.dataset.wh); if (w) openWebhookModal(w); }));
+  ws.filter((w) => whIsDiscord(w) && !_whWhere[w.id] && !(w.where && w.where.channel)).forEach((w) => api("GET", `/webhooks/${w.id}/discord`).then((i) => {
+    _whWhere[w.id] = i;
+    const el = document.querySelector(`[data-wh-where="${w.id}"]`); if (el) el.textContent = whWhereText(w);
+  }).catch(() => {}));
 }
 function whSyncTrigger() {
   const scheduled = $("#wh-trigger").value === "scheduled";
   $(".wh-event").classList.toggle("hidden", scheduled);
   $(".wh-sched").classList.toggle("hidden", !scheduled);
+  $(".wh-arr").classList.toggle("hidden", scheduled || $("#wh-event").value !== "arr_arrival");
 }
 function openWebhookModal(w) {
   _whEditId = w ? w.id : null;
   $("#wh-modal-title").textContent = w ? "Edit webhook" : "New webhook";
   $("#wh-name").value = w ? w.name : "";
-  $("#wh-url").value = w ? w.url : "";
+  // A saved Discord address never comes back: leaving the field empty keeps it.
+  $("#wh-url").value = w && !whIsDiscord(w) ? (w.url || "") : "";
+  $("#wh-url").placeholder = w && whIsDiscord(w) ? `Saved (${whWhereText(w)}). Paste a new one to change it` : "https://discord.com/api/webhooks/…";
+  const f = (w && w.filters) || {};
+  $("#wh-source").value = f.source || "";
+  $("#wh-tags").value = (f.tags || []).join(", ");
   $("#wh-trigger").value = w ? w.trigger_type : "event";
   $("#wh-event").value = (w && w.event_type) || "playback_started";
   $("#wh-schedule").value = (w && w.schedule) || "";
@@ -2667,6 +2689,9 @@ function webhookBody() {
     payload: parseJSON($("#wh-payload").value, "Payload"),
     retry_on_failure: $("#wh-retry").checked,
     max_retries: parseInt($("#wh-retries").value || "3", 10),
+    filters: $("#wh-trigger").value === "event" && $("#wh-event").value === "arr_arrival"
+      ? { source: $("#wh-source").value, tags: $("#wh-tags").value.split(",").map((t) => t.trim()).filter(Boolean) }
+      : null,
   };
 }
 async function saveWebhook() {
@@ -3052,6 +3077,7 @@ async function init() {
   on("bc-refresh-sessions", "click", loadBcSessions);
   on("btn-new-webhook", "click", () => openWebhookModal(null));
   on("wh-trigger", "change", whSyncTrigger);
+  on("wh-event", "change", whSyncTrigger);
   on("wh-cancel", "click", closeWebhookModal);
   on("wh-save", "click", saveWebhook);
   on("wh-delete", "click", deleteWebhook);

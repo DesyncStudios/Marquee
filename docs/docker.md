@@ -146,10 +146,15 @@ read-only host path for `/media`, and the variables `PUID`, `PGID` and `TZ`.
 | Install | How |
 |---|---|
 | Compose | `docker compose pull && docker compose up -d` |
-| Portainer | the stack, **Pull and redeploy** (with **Re-pull image** on) |
+| Portainer | **Stacks**, your Marquee stack, **Update the stack** with **Re-pull image** on |
 | Unraid | **Docker**, **Check for Updates**, **Apply update** |
 | Synology | the project, **Action**, **Build** (it pulls the new image) |
 | TrueNAS | the app, **Update** |
+
+Every install here uses `ghcr.io/desyncstudios/marquee:latest`, so updating is
+that one click or those two commands, with no version to type. If your image
+line names a version, change it to `:latest` once. The Marquee app
+tells you when a new version is out.
 
 Marquee keeps everything in `/config`, so an update never loses settings or
 history. Settings, Maintenance has backups too.

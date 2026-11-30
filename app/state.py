@@ -279,6 +279,62 @@ class AppState:
     def server_name(self) -> str:
         return self.identity.get("server_name") or "Marquee"
 
+    # Settings that are secrets kept DPAPI-encrypted at rest in the desktop app (Windows), as
+    # "dpapi:<base64>". Elsewhere they're stored as they are, like every other setting.
+    _DPAPI_SETTINGS = ("sonarr_api_key", "radarr_api_key")
+    _DPAPI_PREFIX = "dpapi:"
+
+    def secret_codec(self):
+        """(encode, decode) for secrets at rest (webhook addresses): DPAPI in the desktop app on
+        Windows, else None. Decode passes a plain value through, so older rows still read."""
+        if not self._dpapi():
+            return None
+        from . import dpapi
+
+        prefix = self._DPAPI_PREFIX
+
+        def encode(value: str) -> str:
+            return value if value.startswith(prefix) else prefix + dpapi.protect(value)
+
+        def decode(value: str) -> str:
+            if not value.startswith(prefix):
+                return value
+            try:
+                return dpapi.unprotect(value[len(prefix):])
+            except dpapi.DpapiError:
+                _log.warning("A saved webhook address can't be read on this PC; enter it again.")
+                return ""
+
+        return encode, decode
+
+    def _settings_to_db(self, settings: Settings) -> dict:
+        data = settings.model_dump()
+        if self._dpapi():
+            from . import dpapi
+
+            for k in self._DPAPI_SETTINGS:
+                v = str(data.get(k) or "")
+                if v and not v.startswith(self._DPAPI_PREFIX):
+                    data[k] = self._DPAPI_PREFIX + dpapi.protect(v)
+        return data
+
+    def _settings_from_db(self, raw: dict) -> tuple[dict, bool]:
+        """The row as Settings takes it, and whether a secret still needs encrypting."""
+        from . import dpapi
+
+        raw, plain = dict(raw), False
+        for k in self._DPAPI_SETTINGS:
+            v = raw.get(k)
+            if isinstance(v, str) and v.startswith(self._DPAPI_PREFIX):
+                try:
+                    raw[k] = dpapi.unprotect(v[len(self._DPAPI_PREFIX):])
+                except dpapi.DpapiError:
+                    _log.warning("A saved %s can't be read on this PC; paste it again in Settings.", k)
+                    raw[k] = ""
+            elif v:
+                plain = True
+        return raw, plain and self._dpapi()
+
     async def load_settings(self) -> Settings:
         """Load the settings row, seeding it from env config on first boot."""
         raw = await self.db.get_settings()
@@ -292,15 +348,18 @@ class AppState:
                 default_interval=self.config.seed_default_interval,
                 tz=self.config.tz,
             )
-            await self.db.save_settings(self.settings.model_dump())
+            await self.db.save_settings(self._settings_to_db(self.settings))
         else:
-            self.settings = Settings(**raw)
+            row, encrypt = self._settings_from_db(raw)
+            self.settings = Settings(**row)
+            if encrypt:                       # saved before DPAPI: encrypt it now, once
+                await self.db.save_settings(self._settings_to_db(self.settings))
         self._apply_settings()
         return self.settings
 
     async def save_settings(self, settings: Settings) -> Settings:
         self.settings = settings
-        await self.db.save_settings(settings.model_dump())
+        await self.db.save_settings(self._settings_to_db(settings))
         self._apply_settings()
         return self.settings
 

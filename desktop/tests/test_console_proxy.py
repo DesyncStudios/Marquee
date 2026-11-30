@@ -20,7 +20,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE.parent.parent)]
-os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp(prefix="marquee-test-"))
+# The throwaway data folder (never the real %LOCALAPPDATA%\Marquee) is set in conftest.py.
 from console_proxy import ConsoleProxy, Events  # noqa: E402
 
 BUNDLED = "<!doctype html><title>Marquee</title><p>the app's own console</p>"

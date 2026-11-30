@@ -38,6 +38,7 @@ every client.
 - [Marquee's Jellyfin key](#marquees-jellyfin-key)
 - [Discord bot settings](#discord-bot-settings)
 - [The Discord page](#the-discord-page)
+- [Sonarr and Radarr](#sonarr-and-radarr)
 - [Rules for clients](#rules-for-clients)
 - [Changes from the Desktop session's proposal](#changes-from-the-desktop-sessions-proposal)
 
@@ -121,6 +122,7 @@ bot.)
 | `api` | Marquee | What it has |
 |---|---|---|
 | 1 | 1.0.0 | Everything in this document: identity and discovery, first-run setup, app tokens, the alerts feed, Discord bot settings. The app's token works on every console call. |
+| 2 | 1.0.2 | Sonarr & Radarr arrivals: `/api/arr/*`, webhook `filters` and masked Discord addresses (`/api/webhooks/{id}/discord`). Update notices: `/api/updates` and the `update_check` setting (a 1.1.0b1 test build answers 404 there, which means no notice). The apps still accept api 1 servers; the console shows the Sonarr & Radarr page only at api 2 or more. |
 
 ### How the desktop app finds servers
 
@@ -765,6 +767,183 @@ Refusal codes:
 `/api/discord/shared/*` is the shared bot's, kept for development (`MARQUEE_RELAY_URL`). Without a
 relay address it answers `{"available": false, "configured": false, "mode": "own"}` and makes no
 call at all.
+
+## Sonarr and Radarr
+
+Since 1.0.2 Marquee can post what's new on the server to Discord, from Sonarr and Radarr: **New
+series** (once, when every episode is in), **New season**, **New episode(s)** and **New movie**. It
+reads their import history every minute and posts through the webhook event `arr_arrival`.
+
+**Settings** (in `GET /api/settings` and `POST /api/settings`, next to Seerr's):
+
+| Field | Meaning |
+|---|---|
+| `sonarr_url`, `radarr_url` | e.g. `http://sonarr:8989`, `http://radarr:7878` |
+| `sonarr_api_key`, `radarr_api_key` | Sent blank to keep the saved one. Always `""` in answers; `has_sonarr_api_key` / `has_radarr_api_key` say whether one is saved. On this PC (the desktop app) they're DPAPI-encrypted at rest. |
+| `arrivals_hold_new` | `true` (default): a show still filling posts once, when it's complete |
+| `arrivals_quiet_days` | `3` (1–30): a held show posts anyway after this many days with no new episodes |
+| `arrivals_series`, `arrivals_seasons`, `arrivals_episodes`, `arrivals_movies` | `true` each: post that kind (`arrivals_episodes` covers one episode and several). A held show still moves on when its series post is off. |
+
+Fields left out of `POST /api/settings` keep their saved values. A page that saves only these
+fields uses `POST /api/settings/patch` with just them: a blank key keeps the saved one, addresses
+lose a trailing `/`, and the quiet days are kept within 1–30. The answer is the settings view
+(keys blank, `has_*_api_key` set).
+
+**Calls** (all behind the sign-in gate; no answer carries an API key or a Discord address):
+
+| Call | Body | Answer |
+|---|---|---|
+| `POST /api/arr/sonarr/test`, `POST /api/arr/radarr/test` | `{"url", "api_key"}`, either optional (the saved ones are used) | `{"ok": true, "app": "Sonarr", "version": "4.0.20.3014"}` or `{"ok": false, "error": "<sentence>"}` |
+| `GET /api/arr/status` | | per app: `configured`, `version` (read about once an hour, `""` until then), `primed_at` (when Marquee started reading, `null` until then), `waiting` (downloads still settling), `last_post`, `error` (a sentence or `""`); Sonarr also `held`: `[{"title", "have", "total", "since"}]`, the shows waiting to be complete |
+| `GET /api/arr/tags` | | `{"sonarr": ["anime", "doc", "tv"], "radarr": [...]}`, for the webhook's "Only these tags" |
+| `GET /api/arr/takeover` | | **The take-over preview.** Per app: `ok`, `error`, `turn_off_note` (one sentence for the confirmation), `connections: [{"name", "tags", "webhook": "add" \| "exists" \| "no_address", "posts_on": ["series added", "downloaded", "import complete", "upgraded"]}]`. It changes nothing: show it before the button. |
+| `POST /api/arr/takeover` | `{"turn_off": true}` (the "Turn off their own Discord posts" box, on by default) | Per app: `{"added", "already", "turned_off", "failed": [names], "error"}` |
+
+**The take-over,** only when the person clicks:
+1. For each of Sonarr's and Radarr's Discord connections, Marquee adds a webhook with the same
+   Discord address: event `arr_arrival`, named e.g. "Sonarr · Discord", with filters for that app
+   and the connection's tags. An address it already posts to is skipped.
+2. With `turn_off`, their own posts are switched off on that connection:
+   - Sonarr: series added, downloaded, import complete, upgraded;
+   - Radarr: **all of its Discord posts**, movie added included. Marquee's New movie replaces
+     them. Every `on…` switch that's on goes off; the read-only `supportsOn…` fields stay.
+
+   It's saved with `forceSave`, so they don't send a test message. The connections stay, so
+   turning those back on in Sonarr/Radarr undoes it. A connection whose Marquee webhook couldn't be
+   made is left on.
+
+**Webhooks:** `arr_arrival` is in `GET /api/webhooks`' `events`.
+
+**A Discord webhook's address is a secret.**
+- It's never returned whole: the webhook answers carry `"url": ""`, `"discord": true`, a
+  `url_hint` (the host and "••••": "discord.com/api/webhooks/••••") and `where`
+  (`{"name", "channel", "server"}` once Marquee has looked them up, else `null`; the list looks
+  them up in the background for its next answer).
+- `PUT /api/webhooks/{id}` with a blank `url` keeps the saved address.
+- `GET /api/webhooks/{id}/discord` says where it posts:
+  `{"ok", "name", "channel": "#tv", "server": "Home Media", "channel_id", "server_id"}`. The names
+  come from the bot when it's in that server; otherwise only the ids are filled in.
+- Addresses never appear in a log line, and in the desktop app they're DPAPI-encrypted at rest.
+- Every Discord post reads as Marquee: its name and its avatar.
+- Other (non-Discord) addresses come back as they are, with `"discord": false`.
+
+A webhook also gains `filters` (`arr_arrival` only, `null` = everything):
+
+```json
+{"filters": {"source": "sonarr", "tags": ["tv"]}}
+```
+
+- `source`: `sonarr`, `radarr` or `""` (both).
+- `tags`: tag labels. Empty means every tag; otherwise the item needs at least one of them (any
+  case).
+
+**What's posted** (Discord webhooks get the Mix look, no emoji; other addresses get the data as
+JSON):
+
+| `kind` | Author | Title | Description |
+|---|---|---|---|
+| `series` | New series | Face Off (2011) | "13 seasons · 160 episodes" (or "· 157 of 160 episodes"), then the overview; fanart and poster |
+| `season` | New season | Scrubs | "Season 2 · 10 episodes"; poster |
+| `episode` | New episode | South Park | "S29E05 · Title" and a short overview |
+| `episodes` | New episodes | South Park | "S02E06–E08", then a line per title |
+| `movie` | New movie | Arrival (2016) | the overview; fanart and poster |
+
+The data also carries `source`, `tags` (labels), `line`, `lines`, `overview`, `poster`, `fanart`,
+`link` and `link_label`.
+
+**"Open in Jellyfin":** when Jellyfin's public address (`jellyfin_public_url`) or a link template is
+set, and Jellyfin already has the show or movie (matched by its TVDB/TMDB/IMDb id, else by its
+exact name and year), the post's title links to it, with an "Open in Jellyfin" line at the end
+(`link_label` follows the link label in Settings). Discord webhooks can't carry buttons, so it's a
+title link and a line, not the bot's button.
+
+**When:**
+- **First start:** Marquee starts reading from then on and posts nothing older. With
+  `arrivals_hold_new`, every show that's still filling (some episodes in, under 50 %) is held, and so is
+  any show added later. A held show with nothing in and no import is let go without a post.
+- **Batching:** imports are batched per download, and posted once the newest file is 3 minutes old.
+- **Upgrades** (a better copy of a file already there) are skipped.
+
+## Update notices
+
+Since 1.0.2. Once at start (30 seconds in) and then once a day, the server asks GitHub for the latest
+release of DesyncStudios/Marquee. If GitHub didn't answer, it asks again an hour later.
+
+**What is sent:** one `GET https://api.github.com/repos/DesyncStudios/Marquee/releases/latest`,
+10-second timeout, with `Accept`, `X-GitHub-Api-Version` and `User-Agent: Marquee`. No version, server
+id, address, cookie or token. The answer is kept in memory; nothing is written to the database.
+
+**Which releases count:** drafts and pre-releases are skipped (GitHub's "latest" never returns them).
+Versions compare like the Windows app's: `dev < a < b < rc < final`, so `1.0.3 > 1.0.3b2 > 1.0.3b1 >
+1.0.2`, and `v1.0.3`, `1.0.3` and `1.0.3-beta.1` / `1.0.3b1` are read alike.
+
+**The switch:** the `update_check` setting, on by default. It's in `GET /api/settings`, and
+`POST /api/settings/patch {"update_check": false}` turns it off. Off, the server never asks, and
+`/api/updates` shows no release.
+
+**No version to type:** every install file (docker-compose.yml, portainer-stack.yml, the Unraid
+template, the TrueNAS steps) uses `ghcr.io/desyncstudios/marquee:latest`, and CI publishes `:latest`
+with every release tag. So the steps are the same for every release: one click in Portainer or
+Unraid, or two commands with Compose.
+
+### `GET /api/updates`
+
+Signed in. Answers at once from memory; it never waits for GitHub.
+
+```json
+{
+  "current": "1.0.2",
+  "managed_by": "server",
+  "enabled": true,
+  "latest": "1.0.3",
+  "newer": true,
+  "notes": "## What's new\n\n- Smaller fixes",
+  "release_url": "https://github.com/DesyncStudios/Marquee/releases/tag/v1.0.3",
+  "published_at": "2026-12-05T17:00:00Z",
+  "image": "ghcr.io/desyncstudios/marquee:1.0.3",
+  "checked_at": "2026-12-05T18:00:00Z",
+  "error": "",
+  "can_self_update": false,
+  "how": "Marquee can't update itself: it has no access to Docker (no docker.sock), on purpose. Copy one of these steps instead.",
+  "steps": [
+    {"id": "portainer", "title": "Portainer",
+     "text": "Stacks, your Marquee stack, Update the stack with Re-pull image turned on. Its image line stays:",
+     "path": ["Stacks", "your Marquee stack", "Update the stack", "Re-pull image: on"],
+     "copy": "image: ghcr.io/desyncstudios/marquee:latest"},
+    {"id": "compose", "title": "Docker Compose",
+     "text": "In the folder with your docker-compose.yml:",
+     "copy": "docker compose pull && docker compose up -d"},
+    {"id": "unraid", "title": "Unraid",
+     "text": "Docker tab, Check for Updates, then apply update on Marquee.", "copy": ""},
+    {"id": "pinned", "title": "Pinned to a version?",
+     "text": "If your image line names a version, change it to :latest once.", "copy": ""}
+  ]
+}
+```
+
+- **`newer`** is the one to show a notice on. `latest` is GitHub's latest release, even when it isn't
+  newer (then `steps` is `[]` and `how` is `""`).
+- **`steps`** never name a version. A step with a `copy` value is a card with a Copy button
+  (Portainer, Compose); a step with `copy: ""` is a plain line (Unraid, and the one for people who
+  pinned a version).
+- **`notes`** is the release's markdown, HTML comments dropped, cut at a line near 1200 characters
+  (ending `…` when cut). Render it as markdown, with links opening outside the app.
+- **`image`** names the release itself, `ghcr.io/desyncstudios/marquee:<latest>`, for reference;
+  `""` until a release is known. The steps use `:latest`.
+- **`error`** is a sentence to show quietly ("Couldn't reach GitHub. Marquee tries again in an hour.").
+  What was found before stays in the answer.
+- **`latest: null`** means no release is known yet: not checked yet, GitHub down on the first try,
+  no release published, or the switch off (`enabled: false`).
+- **`managed_by: "app"`**: the desktop app's own server. The Windows app updates itself, so the
+  server doesn't ask GitHub; `latest` is `null`, and `how` says "The Windows app updates Marquee
+  itself: open Settings, Updates in the app." Point there instead of showing steps.
+- **`can_self_update`** is always `false`: no Docker socket, by design.
+
+### `POST /api/updates/check`
+
+Signed in. "Check now": asks GitHub at once (at most once a minute; sooner, it answers what it has)
+and returns the same shape as `GET /api/updates`. With the switch off, or `managed_by: "app"`, it
+asks nothing.
 
 ## Rules for clients
 

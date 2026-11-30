@@ -8,10 +8,13 @@ $src = Join-Path (Split-Path $here -Parent) 'src\app\marquee'
 $out = Join-Path ([IO.Path]::GetTempPath()) ('marquee-android-tests-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $out | Out-Null
 try {
-    & javac -encoding UTF-8 --release 8 -Xlint:-options -d $out (Join-Path $src 'ServerProbe.java') (Join-Path $here 'ServerProbeTest.java')
+    & javac -encoding UTF-8 --release 8 -Xlint:-options -d $out (Join-Path $src 'ServerProbe.java') (Join-Path $src 'UpdateRules.java') `
+        (Join-Path $here 'ServerProbeTest.java') (Join-Path $here 'UpdateRulesTest.java')
     if ($LASTEXITCODE -ne 0) { throw "the tests didn't compile" }
-    & java -cp $out app.marquee.ServerProbeTest
-    if ($LASTEXITCODE -ne 0) { throw "a test failed" }
+    foreach ($test in 'ServerProbeTest', 'UpdateRulesTest') {
+        & java -cp $out "app.marquee.$test"
+        if ($LASTEXITCODE -ne 0) { throw "a test failed ($test)" }
+    }
 } finally {
     Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue
 }

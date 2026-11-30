@@ -36,7 +36,7 @@ from .errors import Problem, answers
 log = logging.getLogger("marquee.setup")
 router = APIRouter()
 
-API_VERSION = 1
+API_VERSION = 2
 CLAIM_COOKIE = "mq_setup"
 CLAIM_HEADER = "x-setup-token"
 CLAIM_IDLE = 15 * 60

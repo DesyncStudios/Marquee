@@ -249,7 +249,15 @@ public class MainActivity extends Activity implements Hub.Listener {
             lastWidgetPush = now;
             Widgets.refreshAll(this);
         }
-        new Thread(() -> Updates.checkIfDue(getApplicationContext()), "marquee-updates").start();
+        // back from Android's "Install unknown apps" with installs allowed: on to the install screen
+        Updater u = Updater.get();
+        if (u.state == Updater.State.NEEDS_PERMISSION && u.canInstall(this)) {
+            u.install(this);
+        }
+        new Thread(() -> {
+            Updater.cleanup(getApplicationContext());
+            Updates.checkIfDue(getApplicationContext());
+        }, "marquee-updates").start();
     }
 
     @Override

@@ -125,6 +125,9 @@ async def lifespan(app: FastAPI):
         log.warning("Template restyle skipped: %s", exc)
 
     state = AppState(config, db)
+    db.secret_codec = state.secret_codec()   # webhook addresses: DPAPI-encrypted on this PC
+    if db.secret_codec:
+        await db.recode_webhook_urls()
     state.jellyfin = JellyfinClient()
     from .seerr import SeerrClient
     state.seerr = SeerrClient()
@@ -142,6 +145,16 @@ async def lifespan(app: FastAPI):
 
     state.webhooks = WebhookManager(state)
     state.webhooks.start()
+    # Sonarr & Radarr: "New on the server" posts (does nothing until they're set up in Settings).
+    from .arr.arrivals import ArrivalsPoller
+
+    state.arrivals = ArrivalsPoller(state)
+    state.arrivals.start()
+    # Update notices: GitHub's latest release, once at start and once a day (Settings can turn it off).
+    from .updates import UpdateChecker
+
+    state.updates = UpdateChecker(state)
+    state.updates.start()
     state.recorder = HistoryRecorder(state)
     state.recorder.start()
     state.library_sync = LibrarySync(state)
@@ -216,6 +229,10 @@ async def lifespan(app: FastAPI):
             await state.library_sync.stop()
         if state.recorder is not None:
             await state.recorder.stop()
+        if getattr(state, "arrivals", None) is not None:
+            await state.arrivals.stop()
+        if getattr(state, "updates", None) is not None:
+            await state.updates.stop()
         if state.webhooks is not None:
             await state.webhooks.stop()
         if state.backup is not None:
@@ -418,7 +435,7 @@ def create_app() -> FastAPI:
     # Every page has its own URL (Back and shared links work); the page script
     # reads the path and opens that view. Kept in step with MX_PATHS in mix.js.
     for page in ("/live", "/activity", "/libraries", "/users", "/statistics", "/seerr",
-                 "/discord", "/broadcast", "/settings", "/docs", "/about"):
+                 "/discord", "/arrivals", "/broadcast", "/settings", "/docs", "/about"):
         app.add_api_route(page, index, methods=["GET"], include_in_schema=False)
     for kind in ("item", "user", "library", "ip"):
         app.add_api_route(f"/{kind}/{{ident:path}}", index, methods=["GET"], include_in_schema=False)

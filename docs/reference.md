@@ -10,6 +10,7 @@ troubleshooting and the security model. For installing, see the README; for Dock
 - [Designs and tokens](#designs-and-tokens)
 - [Live sessions](#live-sessions)
 - [Drive and RAID health](#drive-and-raid-health)
+- [Sonarr and Radarr](#sonarr-and-radarr)
 - [Seerr](#seerr)
 - [The Windows app](#the-windows-app)
 - [Remote access](#remote-access)
@@ -30,7 +31,7 @@ the **discord.py** bot, on the same event loop.
 - History, designs, panels and settings are stored in one SQLite database under `/config` (or the
   Windows app's data folder, `%LOCALAPPDATA%\Marquee`).
 - Marquee reads Jellyfin with an API key, never a user's sign-in token. If it was given a
-  sign-in token, it switches to its own key by itself (since 1.0.1), so it never shows on
+  sign-in token, it switches to its own key by itself, so it never shows on
   Jellyfin's Devices page. Nothing is installed in Jellyfin.
 
 **Two Jellyfin addresses matter:**
@@ -157,6 +158,52 @@ Drive temperatures on Linux need the host's `drivetemp` module:
 sudo modprobe drivetemp
 echo drivetemp | sudo tee /etc/modules-load.d/drivetemp.conf
 ```
+
+## Sonarr and Radarr
+
+Marquee posts what's new on the server to Discord, as people read it:
+- **New series:** once, when every episode is in. If imports stop for 3 days with some still
+  missing, it posts anyway, as "157 of 160 episodes".
+- **New season:** "Season 2 · 10 episodes".
+- **New episode(s):** "S29E05 · Title", or "S02E06–E08".
+- **New movie.**
+
+**Connect** them under **Settings → Connection** (Sonarr `http://sonarr:8989`, Radarr
+`http://radarr:7878`, each with its API key from its own Settings, General).
+
+**Take over their Discord channels** with one click:
+- Marquee posts to the same Discord channels, picked by the same Sonarr/Radarr tags.
+- It can switch Sonarr's and Radarr's own Discord posts off, so nothing posts twice.
+- It shows exactly what it will change first.
+
+**How it works:**
+- It reads their import history every minute.
+- It waits 3 minutes after a download's last file.
+- It skips upgrades.
+- On its first start it posts nothing old, and holds every show that's still filling (some episodes
+  in, under 50%). A show with nothing downloaded isn't held.
+
+The details are in [docs/setup-api.md](setup-api.md#sonarr-and-radarr).
+
+## Update notices
+
+The console tells you when a newer Marquee is out, with its notes and the steps to copy.
+- **How it knows:** once at start and then once a day, the server asks GitHub for the latest release
+  of DesyncStudios/Marquee. It's one plain request with a 10-second timeout; nothing about you or
+  your server goes with it. If GitHub doesn't answer, it tries again an hour later.
+- **Turning it off:** Settings has a switch (`update_check`, on by default). Off, Marquee never asks.
+- **Updating:** Marquee can't update itself. It has no access to Docker (no `docker.sock`), on
+  purpose, because that access would mean control of the whole machine. Every install uses the
+  `ghcr.io/desyncstudios/marquee:latest` image, so there's no version to type:
+  - Portainer: Stacks, your Marquee stack, **Update the stack** with **Re-pull image** on.
+  - Docker Compose: `docker compose pull && docker compose up -d`.
+  - Unraid: Docker tab, Check for Updates, apply update.
+  - If your image line names a version, change it to `:latest` once.
+- **The Windows app** checks and installs its own updates (Settings, Updates), so its built-in
+  server doesn't ask GitHub too.
+- Betas aren't offered: only full releases count, and a beta is offered its full release.
+
+The details are in [docs/setup-api.md](setup-api.md#update-notices).
 
 ## Seerr
 

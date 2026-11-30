@@ -52,19 +52,34 @@ DETACHED_PROCESS = 0x00000008
 CREATE_NEW_PROCESS_GROUP = 0x00000200
 
 
-def compare(a: str, b: str) -> int:
-    """'0.10' > '0.9'; missing parts count as 0."""
-    def parts(v: str) -> list[int]:
-        out = []
-        for p in (v or "").split("."):
-            digits = re.sub(r"\D", "", p)
-            out.append(int(digits) if digits else 0)
-        return out
+# A pre-release comes before its release: 1.1.0.dev1 < 1.1.0a1 < 1.1.0b1 < 1.1.0rc1 < 1.1.0.
+# Both spellings count: Python's ("1.1.0b1") and the dashed one ("1.1.0-beta.1").
+_VERSION = re.compile(r"^\s*v?(\d+(?:\.\d+)*)(?:[-._]?(dev|alpha|a|beta|b|preview|pre|rc|c)[-._]?(\d*))?", re.I)
+_PRE_RANK = {"dev": 0, "alpha": 1, "a": 1, "beta": 2, "b": 2, "preview": 3, "pre": 3, "rc": 3, "c": 3}
+_FINAL = 4
 
-    x, y = parts(a), parts(b)
+
+def _version_key(v: str) -> tuple[list[int], int, int]:
+    """(release numbers, pre-release rank, pre-release number); a final release ranks last."""
+    m = _VERSION.match(v or "")
+    if not m:   # not a version we know how to read: digits only, as before
+        nums = [int(re.sub(r"\D", "", p) or 0) for p in (v or "").split(".")]
+        return nums, _FINAL, 0
+    nums = [int(p) for p in m.group(1).split(".")]
+    if not m.group(2):
+        return nums, _FINAL, 0
+    return nums, _PRE_RANK[m.group(2).lower()], int(m.group(3) or 0)
+
+
+def compare(a: str, b: str) -> int:
+    """'0.10' > '0.9'; missing parts count as 0; a pre-release comes before its release
+    ('1.1.0' > '1.1.0b1' > '1.0.1', and '1.1.0b2' > '1.1.0b1'), so the real release is
+    offered to someone running its beta."""
+    (x, xr, xn), (y, yr, yn) = _version_key(a), _version_key(b)
     n = max(len(x), len(y))
     x, y = x + [0] * (n - len(x)), y + [0] * (n - len(y))
-    return (x > y) - (x < y)
+    ka, kb = (x, xr, xn), (y, yr, yn)
+    return (ka > kb) - (ka < kb)
 
 
 def pick_release(rel: dict, repo: str) -> dict | None:
@@ -182,6 +197,10 @@ class Updater:
         u = self._saved()
         if not self.enabled or not u.get("version") or not u.get("url"):
             return None
+        # Only what a check of this app's own repository saved: an answer saved for another
+        # repository (an older setting, a test) is never offered.
+        if str(u.get("repo") or "").lower() != UPDATE_REPO.lower():
+            return None
         return u if compare(u["version"], self.current) > 0 else None
 
     def status(self) -> dict:
@@ -224,8 +243,9 @@ class Updater:
         elif found:
             for k in ("version", "url", "name", "size", "sha256", "page", "notes", "published", "title"):
                 u[k] = found.get(k, "")
+            u["repo"] = UPDATE_REPO   # where it came from: pending() offers only this app's own
         else:
-            for k in ("version", "url", "name", "size", "sha256", "page", "notes", "published", "title"):
+            for k in ("version", "url", "name", "size", "sha256", "page", "notes", "published", "title", "repo"):
                 u.pop(k, None)
         self.save()
         p = self.pending()

@@ -827,6 +827,8 @@ function mxRoute(path) {
   try {
     const m = /^\/(item|user|library|ip)\/(.+)$/.exec(path);
     if (m) { openDetail(m[1], decodeURIComponent(m[2]), ""); return; }
+    // Sonarr & Radarr used to be its own page (/arrivals); it is now Notifications on the Discord page.
+    if (path === "/arrivals") { mxGo("discord"); if (typeof arJump === "function") arJump(); return; }
     const view = Object.keys(MX_PATHS).find((v) => MX_PATHS[v] === path) || "dashboard";
     const cur = document.querySelector(".side-item.active");
     const detail = document.getElementById("view-detail");
@@ -995,7 +997,10 @@ function dzSyncRail(st) {
   setPill("pill-bot", "● bot", dzOnline(st) ? "ok" : st.configured ? "bad" : "");
   if (typeof mxRailCard === "function") mxRailCard();
 }
-async function mxDiscordOpen() { dzShow(await dzLoad()); }
+async function mxDiscordOpen() {
+  if (typeof mxArrOpen === "function") mxArrOpen();   // Notifications (Sonarr & Radarr), under the Discord page
+  dzShow(await dzLoad());
+}
 // Today's pages when the server doesn't have the simple page yet; otherwise the step they're on,
 // or the everyday page.
 function dzShow(st) {
@@ -1774,3 +1779,589 @@ function mxSetupShell() {
   if (location.pathname !== "/") setTimeout(() => mxRoute(location.pathname), 0);
 }
 document.addEventListener("DOMContentLoaded", mxSetupShell);
+/* ================================================ SONARR & RADARR (1.0.2) */
+/* New shows, seasons, episodes and movies, posted to Discord as they arrive. Connect each app, choose
+   what posts, hold new shows until they're complete, and choose where they go: the channels Sonarr and
+   Radarr post to now (one click, after a plain confirmation) or a channel added here.
+   The contract is docs/setup-api.md#sonarr-and-radarr. Discord addresses never come back from the
+   server: a saved one shows as its channel and server, and an edit that leaves it empty keeps it. */
+const AR = { s: null, status: null, tags: null, hooks: null, info: {}, test: {}, over: null, ask: false, off: true,
+  form: null, done: [], note: "", busy: false };
+const AR_APPS = {
+  sonarr: { name: "Sonarr", url: "http://sonarr:8989", things: "shows",
+    ic: '<rect x="3" y="5" width="18" height="12" rx="2"></rect><path d="M8 21h8M12 17v4"></path>' },
+  radarr: { name: "Radarr", url: "http://radarr:7878", things: "movies",
+    ic: '<rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"></path>' },
+};
+const AR_KINDS = [
+  { key: "arrivals_series", name: "New series", line: "Once, when every episode of a new show is in. Nothing while it fills." },
+  { key: "arrivals_seasons", name: "New season", line: "When a whole season arrives for a show you already have." },
+  { key: "arrivals_episodes", name: "New episodes", line: "Single episodes, or several from one download as one card." },
+  { key: "arrivals_movies", name: "New movie", line: "When a movie is ready to watch." },
+];
+const AR_LEAD = "New shows, seasons, episodes and movies from Sonarr and Radarr, posted to Discord as they arrive: one clean card each, in the channels you already use.";
+const AR_DISCORD = /^https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+\/?$/i;
+
+const arConfigured = (k) => !!(AR.s && AR.s[k + "_url"] && AR.s["has_" + k + "_api_key"]);
+const arAny = () => arConfigured("sonarr") || arConfigured("radarr");
+function arAgo(iso) {
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  if (!(s >= 90)) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} minutes ago`;
+  if (s < 5400) return "an hour ago";
+  if (s < 86400) return `${Math.round(s / 3600)} hours ago`;
+  if (s < 172800) return "yesterday";
+  return `${Math.round(s / 86400)} days ago`;
+}
+/* "Sonarr", "Radarr" or "Sonarr and Radarr", with the verb to match. */
+function arWho(kinds) {
+  const k = ["sonarr", "radarr"].filter((x) => kinds.includes(x));
+  return { who: k.map((x) => AR_APPS[x].name).join(" and ") || "Sonarr and Radarr", one: k.length === 1 };
+}
+
+/* Notifications (Sonarr & Radarr) sits under the Discord page. It needs a 1.0.2 server (/api/identity "api" 2 or more);
+   an older server gets one plain line there instead. */
+const AR_NEEDS = "Your Marquee server needs 1.0.2 for notifications.";
+let AR_API = null;
+async function arCheckApi() {
+  try { const d = await api("GET", "/identity"); AR_API = Number(d && d.api) || 1; } catch (e) { AR_API = null; }
+  return AR_API;
+}
+/* An old /arrivals link: scroll to Notifications once it's drawn. */
+async function arJump() {
+  for (let i = 0; i < 60; i++) {
+    const el = document.querySelector("#arr-content .ar-head"), dz = document.getElementById("discord-simple");
+    const drawn = dz && dz.children.length && (document.querySelector("#arr-content .ar-sec") || (AR_API != null && AR_API < 2));
+    if (el && el.offsetParent !== null && drawn) {
+      await new Promise((r) => setTimeout(r, 150));
+      document.getElementById("arr-content").scrollIntoView({ block: "start" });   // scroll-margin-top clears the top bar
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+async function mxArrOpen() {
+  AR.ask = false; AR.form = null; AR.done = []; AR.note = ""; AR.test = {};
+  if (AR_API == null) await arCheckApi();
+  if (AR_API != null && AR_API < 2) {
+    const box = document.getElementById("arr-content");
+    if (box) box.innerHTML = `<div class="ar"><div class="ar-head"><h1>Notifications</h1><p>${AR_NEEDS}</p></div></div>`;
+    return;
+  }
+  arRender();
+  await arLoad();
+}
+async function arLoad() {
+  const got = await Promise.all([
+    api("GET", "/settings").catch((e) => { AR.note = e.message; return null; }),
+    api("GET", "/arr/status").catch(() => null),
+    api("GET", "/webhooks").catch(() => null),
+  ]);
+  AR.s = got[0] || AR.s || {}; AR.status = got[1];
+  AR.hooks = ((got[2] && got[2].webhooks) || []).filter((w) => w.event_type === "arr_arrival");
+  arRender();
+  ["sonarr", "radarr"].forEach((k) => { if (arConfigured(k)) arTest(k, true); });
+  arLoadMore();
+}
+/* What the Where they go section needs once an app is connected: tags, take-over preview, channel names. */
+function arLoadMore() {
+  if (!arAny()) return;
+  api("GET", "/arr/tags").then((t) => { AR.tags = t; if (AR.form) arFormTags(); }).catch(() => {});
+  api("GET", "/arr/takeover").then((o) => { AR.over = o; arPart("where"); }).catch(() => {});
+  (AR.hooks || []).filter((w) => w.discord && !AR.info[w.id] && !(w.where && w.where.channel)).forEach((w) =>
+    api("GET", `/webhooks/${w.id}/discord`).then((i) => { AR.info[w.id] = i; }).catch(() => {}));
+}
+async function arReloadHooks() {
+  try { AR.hooks = ((await api("GET", "/webhooks")).webhooks || []).filter((w) => w.event_type === "arr_arrival"); } catch (e) {}
+  try { AR.over = await api("GET", "/arr/takeover"); } catch (e) {}
+  arPart("where"); arLoadMore();
+}
+/* Settings saved on their own: only the fields given change (a blank API key keeps the saved one). */
+async function arSave(fields) {
+  const s = await api("POST", "/settings/patch", fields);
+  if (s && typeof s === "object") AR.s = s;
+  return AR.s;
+}
+
+/* ---------------------------------------------------------------- page */
+function arRender() {
+  const box = document.getElementById("arr-content"); if (!box) return;
+  arWire(box);
+  const head = `<div class="ar-head"><h1>Notifications</h1><p>${AR_LEAD}</p></div>`;
+  if (!AR.s) { box.innerHTML = `<div class="ar">${head}<p class="ar-hint" role="status">Loading…</p></div>`; return; }
+  box.innerHTML = `<div class="ar">${head}
+    ${AR.note ? `<p class="ar-ok bad" role="status"><i></i>${mxEsc(AR.note)}</p>` : ""}
+    <section class="ar-sec" aria-labelledby="ar-h-conn"><h2 id="ar-h-conn">Connect</h2><div class="ar-conn">${arConnHTML("sonarr")}${arConnHTML("radarr")}</div></section>
+    <section class="ar-sec" aria-labelledby="ar-h-kinds" data-ar-sec="kinds">${arKindsHTML()}</section>
+    <section class="ar-sec" aria-labelledby="ar-h-hold" data-ar-sec="hold">${arHoldHTML()}</section>
+    <section class="ar-sec" aria-labelledby="ar-h-where" data-ar-sec="where">${arWhereHTML()}</section>
+  </div>`;
+  arPreviews();
+  if (AR.form) arFormTags();
+}
+function arPart(name) {
+  const el = document.querySelector(`#arr-content [data-ar-sec="${name}"]`); if (!el) return;
+  el.innerHTML = name === "kinds" ? arKindsHTML() : name === "hold" ? arHoldHTML() : arWhereHTML();
+  if (name === "kinds") arPreviews();
+  if (name === "where" && AR.form) arFormTags();
+}
+
+/* Connect: address, API key, Test. A test that works saves them. */
+function arConnHTML(k) {
+  const a = AR_APPS[k], has = AR.s && AR.s["has_" + k + "_api_key"];
+  return `<div class="ar-box" data-ar-conn="${k}"><h3><span class="ar-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${a.ic}</svg></span>${a.name}</h3>
+    <div class="ar-fields">
+      <label class="ar-f">Address<input class="ar-in" type="url" data-ar-url value="${mxEsc((AR.s && AR.s[k + "_url"]) || "")}" placeholder="${a.url}" autocomplete="off" spellcheck="false" /></label>
+      <label class="ar-f">API key<input class="ar-in" type="password" data-ar-key placeholder="${has ? "Saved" : "Paste the API key"}" autocomplete="off" spellcheck="false" /></label>
+      <button type="button" class="ar-btn" data-ar="test" data-k="${k}">Test</button>
+    </div>
+    <div data-ar-line="${k}">${arLineHTML(k)}</div></div>`;
+}
+function arLineHTML(k) {
+  const t = AR.test[k], st = AR.status && AR.status[k], name = AR_APPS[k].name;
+  if (t && t.busy) return `<p class="ar-ok" role="status"><i></i>Checking ${name}…</p>`;
+  if (t && !t.ok) return `<p class="ar-ok bad" role="status"><i></i>${mxEsc(t.error || `Marquee couldn't reach ${name}.`)}</p>`;
+  if (!t && !arConfigured(k)) return `<p class="ar-ok"><i></i>Not connected yet.</p><p class="ar-hint">Find the API key in ${name} → Settings → General.</p>`;
+  if (!t) return `<p class="ar-ok" role="status"><i></i>Checking ${name}…</p>`;
+  const v = String(t.version || (st && st.version) || "").split(".").slice(0, 2).join(".");
+  const last = st && st.last_post ? `last post ${arAgo(st.last_post)}` : st && st.primed_at ? "nothing new yet" : "starting";
+  const err = st && st.error ? `<p class="ar-ok warn" role="status"><i></i>${mxEsc(st.error)}</p>` : "";
+  return `<p class="ar-ok ok" role="status"><i></i>Connected · ${mxEsc(t.app || name)}${v ? " " + mxEsc(v) : ""} · ${last}</p>${err}`;
+}
+function arLine(k) { const el = document.querySelector(`#arr-content [data-ar-line="${k}"]`); if (el) el.innerHTML = arLineHTML(k); }
+async function arTest(k, saved) {
+  const box = document.querySelector(`#arr-content [data-ar-conn="${k}"]`); if (!box) return;
+  const urlIn = box.querySelector("[data-ar-url]"), keyIn = box.querySelector("[data-ar-key]"), btn = box.querySelector('[data-ar="test"]');
+  const url = urlIn.value.trim(), key = keyIn.value.trim();
+  if (!saved && !url) { AR.test[k] = { ok: false, error: `Enter ${AR_APPS[k].name}'s address.` }; arLine(k); urlIn.focus(); return; }
+  AR.test[k] = { busy: true }; arLine(k); btn.disabled = true;
+  let r;
+  try { r = await api("POST", `/arr/${k}/test`, saved ? {} : { url, api_key: key }); }
+  catch (e) { r = { ok: false, error: e.message }; }
+  if (r && r.ok && !saved) {
+    try {
+      await arSave({ [k + "_url"]: url, [k + "_api_key"]: key });
+      keyIn.value = ""; keyIn.placeholder = "Saved";
+      try { AR.status = await api("GET", "/arr/status"); } catch (e) {}
+    } catch (e) { r = { ok: false, error: e.message }; }
+  }
+  AR.test[k] = r || { ok: false }; btn.disabled = false; arLine(k);
+  if (r && r.ok && !saved) { toast(`${AR_APPS[k].name} connected`); arPart("hold"); arPart("where"); arLoadMore(); }
+}
+
+/* What gets posted: a switch per kind and the card it posts. */
+function arKindsHTML() {
+  const now = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return `<h2 id="ar-h-kinds">What gets posted</h2>` + AR_KINDS.map((k) => {
+    const has = AR.s && typeof AR.s[k.key] === "boolean", on = has ? AR.s[k.key] : true;
+    const sw = has ? `<button type="button" class="ez-sw${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-label="${k.name}" data-ar-kind="${k.key}"></button>` : "";
+    return `<div class="ar-kind${on ? "" : " off"}"><div><h3>${sw}${k.name}</h3><p>${k.line}</p></div>
+      <div class="discord-stage ar-prev" aria-label="What a ${k.name} post looks like"><div class="dc-msg"><img class="dc-avatar" src="/static/img/marquee-icon-compact.svg" alt="" />
+      <div class="dc-content"><div class="dc-head"><span class="dc-name">Marquee</span><span class="dc-bot">APP</span><span class="dc-time">today at ${now}</span></div><div data-ar-prev="${k.key}"></div></div></div></div></div>`;
+  }).join("");
+}
+/* Demo art: soft gradients, never a real poster. */
+function arArt(w, h, a, b, glow) {
+  const g = glow ? `<radialGradient id="g" cx=".72" cy=".42" r=".3"><stop offset="0" stop-color="${glow}"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>` : "";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="l" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>${g}</defs><rect width="${w}" height="${h}" fill="url(#l)"/>${glow ? `<rect width="${w}" height="${h}" fill="url(#g)"/>` : ""}</svg>`;
+  return "data:image/svg+xml," + encodeURIComponent(svg);
+}
+function arDemo(key) {
+  const e = { color: 0x3FD0FF, footer: { text: "Marquee" }, timestamp: new Date().toISOString() };
+  if (key === "arrivals_series") Object.assign(e, { author: { name: "New series" }, title: "Harbor Lights (2024)",
+    description: "3 seasons · 30 episodes\n\nA harbour town's night shift keeps the lights on through one long winter.",
+    thumbnail: { url: arArt(104, 152, "#2F7FB0", "#13324A") }, image: { url: arArt(800, 300, "#1F4E72", "#0E2233", "#F2C27A") } });
+  else if (key === "arrivals_seasons") Object.assign(e, { author: { name: "New season" }, title: "Glasshouse",
+    description: "Season 2 · 10 episodes", thumbnail: { url: arArt(104, 152, "#5AA683", "#1B3A2E") } });
+  else if (key === "arrivals_episodes") Object.assign(e, { author: { name: "New episodes" }, title: "Low Tide",
+    description: "S02E06–E08\nE06 · The Breakwater\nE07 · Slack Water\nE08 · Spring Tide" });
+  else Object.assign(e, { author: { name: "New movie" }, title: "Sintel (2010)",
+    description: "A lonely young woman searches for the baby dragon she raised.",
+    thumbnail: { url: arArt(104, 152, "#A0455A", "#2A1018") }, image: { url: arArt(800, 300, "#6B2638", "#1A1016", "#F0A060") } });
+  // With a public Jellyfin address (or a link template), a post links to the title there: the title
+  // and a last line, labelled like Settings' link label.
+  const s = AR.s || {}, pub = String(s.jellyfin_public_url || "").replace(/\/+$/, "");
+  const link = /^https?:\/\//i.test(pub) ? pub + "/web/" : /^https?:\/\//i.test(s.deep_link_template || "") ? String(s.deep_link_template).replace(/\{[^}]*\}/g, "demo") : "";
+  if (link) { e.url = link; e.description += `\n\n[${String(s.link_label || "").trim() || "Open in Jellyfin"}](${link})`; }
+  return e;
+}
+function arPreviews() {
+  document.querySelectorAll("#arr-content [data-ar-prev]").forEach((el) => renderDiscord(el, arDemo(el.dataset.arPrev)));
+}
+async function arKind(key, btn) {
+  const on = !(AR.s && AR.s[key]);
+  btn.disabled = true;
+  try { await arSave({ [key]: on }); }
+  catch (e) { toast(e.message); }
+  btn.disabled = false;
+  arPart("kinds");
+}
+
+/* New shows: hold them until they're complete, or until N quiet days. */
+function arHoldHTML() {
+  const on = !AR.s || AR.s.arrivals_hold_new !== false, days = (AR.s && AR.s.arrivals_quiet_days) || 3;
+  const held = (AR.status && AR.status.sonarr && AR.status.sonarr.held) || [];
+  const rows = on ? held.map((h) => {
+    const have = Number(h.have) || 0, total = Number(h.total) || 0, pct = total ? Math.min(100, Math.round((100 * have) / total)) : 0;
+    return `<div class="ar-wait"><span><b>${mxEsc(h.title)}</b> · waiting, ${have} of ${total || "?"} episodes</span><span class="bar" aria-hidden="true"><i style="width:${pct}%"></i></span></div>`;
+  }).join("") : "";
+  return `<h2 id="ar-h-hold">New shows</h2><div class="ar-box"><div class="ar-row"><div><b id="ar-hold-t">Wait until a show is complete</b>
+    <p>Marquee posts New series once every episode is in. If some never arrive, it posts anyway after <input class="ar-num" type="number" min="1" max="30" value="${Number(days)}" aria-label="Quiet days" data-ar-days /> quiet days.</p></div>
+    <button type="button" class="ez-sw${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-labelledby="ar-hold-t" data-ar="hold"></button></div>${rows}</div>`;
+}
+async function arHold(btn) {
+  btn.disabled = true;
+  try { await arSave({ arrivals_hold_new: !(AR.s && AR.s.arrivals_hold_new !== false) }); } catch (e) { toast(e.message); }
+  btn.disabled = false; arPart("hold");
+}
+async function arDays(input) {
+  const n = Math.max(1, Math.min(30, Math.round(Number(input.value) || 3)));
+  input.value = n;
+  if (AR.s && AR.s.arrivals_quiet_days === n) return;
+  try { await arSave({ arrivals_quiet_days: n }); } catch (e) { toast(e.message); }
+}
+
+/* Where they go: Marquee's Discord channels for arrivals, the take-over, and Add a channel. */
+function arTagWords(f) {
+  f = f || {};
+  const tags = f.tags || [], thing = f.source === "radarr" ? "movies" : f.source === "sonarr" ? "shows" : "";
+  return tags.length ? `tagged <em>${tags.map(mxEsc).join(", ")}</em>` : thing ? `all ${thing}` : "everything";
+}
+function arAdds() {
+  const out = { adds: [], skipped: [], apps: [] };
+  ["sonarr", "radarr"].forEach((k) => {
+    const o = AR.over && AR.over[k];
+    ((o && o.ok && o.connections) || []).forEach((c) => {
+      if (c.webhook === "add") { out.adds.push({ k, name: c.name, tags: c.tags || [] }); if (!out.apps.includes(k)) out.apps.push(k); }
+      else if (c.webhook === "no_address") out.skipped.push(`${AR_APPS[k].name} · ${c.name}`);
+    });
+  });
+  return out;
+}
+function arWhereHTML() {
+  const h = `<h2 id="ar-h-where">Where they go</h2>`;
+  if (!arAny()) return h + `<p class="ar-hint">Connect Sonarr or Radarr first.</p>`;
+  const A = arAdds(), w = arWho(A.apps);
+  if (AR.ask && A.adds.length) {
+    const n = A.adds.length;
+    const list = A.adds.map((a) => `<span><b>${AR_APPS[a.k].name} · ${mxEsc(a.name)}</b><em>${a.tags.length ? "tagged " + a.tags.map(mxEsc).join(", ") : "everything"}</em></span>`).join("");
+    const off = AR.off
+      ? `${w.who} ${w.one ? "stops its" : "stop their"} own Discord posts there, so nothing posts twice. <span>${w.one ? "Its" : "Their"} settings stay, so you can turn them back on in ${w.who}.</span>`
+      : `${w.who} ${w.one ? "keeps" : "keep"} posting there too, <span>so each arrival posts twice.</span>`;
+    return h + `<div class="ar-ask" role="group" aria-labelledby="ar-ask-t">
+      <h3 id="ar-ask-t" tabindex="-1">Use the channels ${w.who} ${w.one ? "posts" : "post"} to now?</h3>
+      <p>Marquee will post to ${n === 1 ? "this Discord channel" : `these ${n} Discord channels`}, with the same tags, so shows and movies land where they do today:</p>
+      <div class="ar-list">${list}</div>
+      ${A.skipped.length ? `<p><span>Left out, with no Discord address: ${A.skipped.map(mxEsc).join(", ")}.</span></p>` : ""}
+      <p data-ar-offline>${off}</p>
+      ${AR.off ? A.apps.map((k) => AR.over[k] && AR.over[k].turn_off_note ? `<p class="ar-hint">${mxEsc(AR.over[k].turn_off_note)}</p>` : "").join("") : ""}
+      <label class="ar-check"><input type="checkbox" data-ar-off${AR.off ? " checked" : ""} /> Turn off their own Discord posts</label>
+      <div class="ar-acts"><button type="button" class="ar-go" data-ar="take"${AR.busy ? " disabled" : ""}>${AR.busy ? "Setting it up…" : "Use their channels"}</button><button type="button" class="ar-quiet" data-ar="nottake">Cancel</button></div>
+    </div>`;
+  }
+  const hooks = AR.hooks || [];
+  const rows = hooks.length ? `<div class="ar-chan">${hooks.map((x) => `<div class="ar-ch"><span><b>${mxEsc(x.name)}</b> · ${arTagWords(x.filters)}${x.enabled ? "" : " · off"}</span><button type="button" class="ar-quiet sm" data-ar-edit="${x.id}" aria-label="Edit ${mxEsc(x.name)}">Edit</button></div>`).join("")}</div>` : "";
+  const done = AR.done.map((d) => `<p class="ar-ok ${d.ok ? "ok" : "warn"}" role="status"><i></i>${mxEsc(d.text)}</p>`).join("");
+  const take = A.adds.length ? `<div class="ar-box ar-take"><p>Marquee can post to the Discord channels ${w.who} already ${w.one ? "uses" : "use"}, and turn ${w.one ? "its" : "their"} own posts off, so you get one clean card instead of theirs.</p><button type="button" class="ar-go" data-ar="ask">Use their channels</button></div>` : "";
+  const empty = !hooks.length && !A.adds.length && !AR.form ? `<p class="ar-hint">No channels yet. Add one, and Marquee posts arrivals there.</p>` : "";
+  const add = AR.form ? arFormHTML() : `<button type="button" class="ar-btn" data-ar="add" style="justify-self:start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add a channel</button>`;
+  return h + rows + done + take + empty + add;
+}
+async function arTake(btn) {
+  AR.busy = true; arPart("where");
+  let r = null;
+  try { r = await api("POST", "/arr/takeover", { turn_off: !!AR.off }); }
+  catch (e) { AR.done = [{ ok: false, text: e.message }]; }
+  AR.busy = false; AR.ask = false;
+  if (r) {
+    const added = [], off = [], failed = [], errs = [];
+    ["sonarr", "radarr"].forEach((k) => {
+      const x = r[k]; if (!x) return;
+      if (x.added) added.push(k);
+      if (x.turned_off) off.push(k);
+      (x.failed || []).forEach((n) => failed.push(`${AR_APPS[k].name} · ${n}`));
+      if (x.error) errs.push(x.error);
+    });
+    AR.done = [];
+    if (off.length) { const w = arWho(off); AR.done.push({ ok: true, text: `${w.who} no longer ${w.one ? "posts" : "post"} to Discord. Turn ${w.one ? "it" : "them"} back on there if you change your mind.` }); }
+    else if (added.length) AR.done.push({ ok: true, text: "Marquee now posts to their channels too." });
+    if (failed.length) AR.done.push({ ok: false, text: `Couldn't set up ${failed.join(", ")}. Their own posts stay on there.` });
+    errs.forEach((t) => AR.done.push({ ok: false, text: t }));
+  }
+  await arReloadHooks();
+  const first = document.querySelector('#arr-content [data-ar-sec="where"] .ar-ok, #arr-content [data-ar-sec="where"] h2');
+  if (first) first.scrollIntoView({ block: "nearest" });
+}
+
+/* Add a channel, or edit one: a Discord address, From, and Only these tags. */
+function arFormHTML() {
+  const F = AR.form, w = F.id != null ? (AR.hooks || []).find((x) => x.id === F.id) : null, info = w && (AR.info[w.id] || w.where);
+  const where = !w ? "In Discord: Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL."
+    : !w.discord ? "Leave the address as it is to keep it."
+    : info && info.channel ? `Posts to ${mxEsc(info.channel)}${info.server ? " in " + mxEsc(info.server) : ""}. Leave the address empty to keep it.`
+    : info && info.name ? `Posts through Discord's ${mxEsc(info.name)} webhook. Leave the address empty to keep it.`
+    : "Leave the address empty to keep the one saved.";
+  const seg = ["", "sonarr", "radarr"].map((v) => `<button type="button" role="radio" aria-checked="${F.source === v}" class="${F.source === v ? "on" : ""}" data-ar-src="${v}">${v ? AR_APPS[v].name : "Both"}</button>`).join("");
+  return `<div class="ar-box ar-add" data-ar-form><h3 id="ar-form-t" tabindex="-1">${w ? "Edit channel" : "Add a channel"}</h3>
+    <label class="ar-f">Discord channel address<input class="ar-in" type="url" data-ar-furl value="${mxEsc(F.url)}" placeholder="${w && w.discord ? "Saved. Paste a new one to change it" : "https://discord.com/api/webhooks/…"}" autocomplete="off" spellcheck="false" /></label>
+    <p class="ar-hint">${where}</p>
+    <div class="ar-add-row"><div class="ar-f">From<span class="ar-seg" role="radiogroup" aria-label="From">${seg}</span></div>
+      <div class="ar-f">Only these tags<span class="ar-tags" data-ar-ftags></span></div></div>
+    <p class="ar-hint" data-ar-thint></p>
+    ${F.err ? `<p class="ar-ok bad" role="status"><i></i>${mxEsc(F.err)}</p>` : ""}
+    <div class="ar-acts"><button type="button" class="ar-go" data-ar="fsave"${F.busy ? " disabled" : ""}>${w ? "Save" : "Add channel"}</button><button type="button" class="ar-quiet" data-ar="fcancel">Cancel</button>${w ? `<button type="button" class="ar-quiet danger" data-ar="fdel">${F.sure ? "Press again to remove it" : "Remove this channel"}</button>` : ""}</div></div>`;
+}
+function arFormTags() {
+  const F = AR.form, box = document.querySelector("#arr-content [data-ar-ftags]"), hint = document.querySelector("#arr-content [data-ar-thint]");
+  if (!F || !box) return;
+  const t = AR.tags || {}, have = F.source ? (t[F.source] || []) : [...new Set([...(t.sonarr || []), ...(t.radarr || [])])].sort();
+  const all = [...new Set([...have, ...F.tags])];
+  box.innerHTML = all.length
+    ? all.map((x) => `<button type="button" aria-pressed="${F.tags.includes(x)}" class="${F.tags.includes(x) ? "on" : ""}" data-ar-tag="${mxEsc(x)}">${mxEsc(x)}</button>`).join("")
+    : `<span class="ar-hint">${AR.tags ? "No tags there yet." : "Finding tags…"}</span>`;
+  const from = F.source ? AR_APPS[F.source].name : "Sonarr and Radarr";
+  const things = F.source ? AR_APPS[F.source].things : "shows and movies";
+  if (hint) hint.textContent = F.tags.length
+    ? `Only ${things} tagged ${F.tags.join(" or ")} go here. Pick no tags to send everything from ${from}.`
+    : `Everything from ${from} goes here.`;
+}
+function arOpenForm(id) {
+  const w = id != null ? (AR.hooks || []).find((x) => x.id === id) : null, f = (w && w.filters) || {};
+  AR.form = { id: w ? w.id : null, url: w && !w.discord ? (w.url || "") : "", source: f.source || (w ? "" : (arConfigured("sonarr") ? "sonarr" : "radarr")), tags: [...(f.tags || [])], err: "" };
+  if (w && w.discord && !AR.info[w.id]) api("GET", `/webhooks/${w.id}/discord`).then((i) => { AR.info[w.id] = i; if (AR.form && AR.form.id === w.id) arPart("where"); }).catch(() => {});
+  arPart("where");
+  const t = document.getElementById("ar-form-t"); if (t) { t.scrollIntoView({ block: "nearest" }); t.focus({ preventScroll: true }); }
+}
+async function arFormSave() {
+  const F = AR.form; if (!F) return;
+  const w = F.id != null ? (AR.hooks || []).find((x) => x.id === F.id) : null, url = F.url.trim();
+  const fail = (m) => { F.err = m; arPart("where"); };
+  if (!w && !url) return fail("Paste the channel's webhook address from Discord.");
+  if (url && (!w || w.discord) && !AR_DISCORD.test(url)) return fail("That isn't a Discord channel address. In Discord: Edit Channel → Integrations → Webhooks → Copy Webhook URL.");
+  const label = F.source ? AR_APPS[F.source].name : "Sonarr & Radarr";
+  const body = {
+    name: w ? w.name : (F.tags.length ? `${label} · ${F.tags.join(", ")}` : label), url,
+    method: (w && w.method) || "POST", enabled: w ? !!w.enabled : true, trigger_type: "event", event_type: "arr_arrival",
+    schedule: null, headers: (w && w.headers) || null, payload: (w && w.payload) || null,
+    retry_on_failure: w ? !!w.retry_on_failure : true, max_retries: (w && w.max_retries) || 3,
+    filters: { source: F.source, tags: F.tags },
+  };
+  F.busy = true; F.err = ""; arPart("where");
+  try {
+    if (w) await api("PUT", `/webhooks/${w.id}`, body); else await api("POST", "/webhooks", body);
+    toast(w ? "Channel saved" : "Channel added");
+    AR.form = null; AR.done = [];
+    await arReloadHooks();
+  } catch (e) { F.busy = false; fail(e.message); }
+}
+async function arFormDelete() {
+  const F = AR.form; if (!F || F.id == null) return;
+  if (!F.sure) { F.sure = true; arPart("where"); setTimeout(() => { if (AR.form === F && F.sure) { F.sure = false; arPart("where"); } }, 5000); return; }
+  try { await api("DELETE", `/webhooks/${F.id}`); toast("Channel removed"); AR.form = null; await arReloadHooks(); }
+  catch (e) { F.sure = false; fail(e.message); }
+  function fail(m) { if (AR.form) { AR.form.err = m; arPart("where"); } }
+}
+
+/* One set of listeners for the whole page. */
+function arWire(box) {
+  if (box.dataset.wired) return;
+  box.dataset.wired = "1";
+  box.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button"); if (!b || !box.contains(b)) return;
+    const a = b.dataset.ar;
+    if (a === "test") return arTest(b.dataset.k, false);
+    if (b.dataset.arKind) return arKind(b.dataset.arKind, b);
+    if (a === "hold") return arHold(b);
+    if (a === "ask") { AR.ask = true; AR.off = true; AR.form = null; arPart("where"); const t = document.getElementById("ar-ask-t"); if (t) { t.scrollIntoView({ block: "nearest" }); t.focus({ preventScroll: true }); } return; }
+    if (a === "nottake") { AR.ask = false; arPart("where"); return; }
+    if (a === "take") return arTake(b);
+    if (a === "add") return arOpenForm(null);
+    if (b.dataset.arEdit) return arOpenForm(Number(b.dataset.arEdit));
+    if (a === "fcancel") { AR.form = null; arPart("where"); return; }
+    if (a === "fsave") return arFormSave();
+    if (a === "fdel") return arFormDelete();
+    if (b.dataset.arSrc != null && AR.form) {
+      AR.form.source = b.dataset.arSrc;
+      b.parentElement.querySelectorAll("button").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", String(on)); });
+      return arFormTags();
+    }
+    if (b.dataset.arTag != null && AR.form) {
+      const t = b.dataset.arTag, F = AR.form;
+      F.tags = F.tags.includes(t) ? F.tags.filter((x) => x !== t) : [...F.tags, t];
+      return arFormTags();
+    }
+  });
+  box.addEventListener("input", (ev) => { if (ev.target.matches("[data-ar-furl]") && AR.form) AR.form.url = ev.target.value; });
+  box.addEventListener("change", (ev) => {
+    if (ev.target.matches("[data-ar-days]")) arDays(ev.target);
+    if (ev.target.matches("[data-ar-off]")) { AR.off = ev.target.checked; arPart("where"); const c = document.querySelector("#arr-content [data-ar-off]"); if (c) c.focus(); }
+  });
+  box.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && ev.target.matches("[data-ar-url], [data-ar-key]")) { const c = ev.target.closest("[data-ar-conn]"); if (c) arTest(c.dataset.arConn, false); }
+    if (ev.key === "Enter" && ev.target.matches("[data-ar-furl]")) arFormSave();
+  });
+}
+
+/* ============================================================ UPDATE NOTICES (1.0.2)
+   GET /api/updates (docs/setup-api.md#update-notices): a quiet note above the server card and a
+   dot on Settings (More on a phone) when a newer Marquee is out, and Settings, Updates with the
+   versions, the notes, and the steps to copy. A server without /api/updates shows none of it. */
+const UP = { d: null, at: 0, busy: false };
+const UP_EVERY = 3 * 3600 * 1000;
+const UP_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg>';
+const UP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>';
+const upApp = () => !!(window.pywebview && window.pywebview.api && window.pywebview.api.show_setup);
+
+async function upLoad(check) {
+  try { UP.d = await api(check ? "POST" : "GET", check ? "/updates/check" : "/updates", check ? {} : undefined); }
+  catch (e) { if (check) throw e; UP.d = null; }
+  UP.at = Date.now();
+  upPaint();
+}
+/* The note, the dots and the tab follow the last answer. */
+function upPaint() {
+  const d = UP.d, newer = !!(d && d.newer && d.latest && d.managed_by !== "app");
+  const note = document.getElementById("upd-note");
+  if (note) {
+    note.hidden = !newer;
+    const t = document.getElementById("upd-note-t");
+    if (t && newer) t.textContent = `Marquee ${d.latest} is available`;
+  }
+  const side = document.querySelector(".sidebar");
+  if (side) side.classList.toggle("upd-on", newer);
+  ["nav-upd-dot", "more-upd-dot", "set-upd-dot"].forEach((id) => { const e = document.getElementById(id); if (e) e.hidden = !newer; });
+  const tab = document.getElementById("set-tab-upd");
+  if (tab) {
+    tab.hidden = !d;
+    if (!d && tab.classList.contains("on") && typeof setSettingsTab === "function") setSettingsTab("connection");
+  }
+  const card = document.getElementById("upd-card");
+  if (d && card && !card.classList.contains("hidden")) upRender();
+}
+function upOpen() {
+  upRender();
+  if (Date.now() - UP.at > 60000) upLoad();
+}
+function upShow() {
+  mxGo("settings");
+  if (typeof setSettingsTab === "function") setSettingsTab("updates");
+  const c = document.querySelector(".content"); if (c) c.scrollTop = 0;
+}
+
+/* Release notes are markdown: headings, bullets, bold, code and links (opened outside the app). */
+function upInline(t) {
+  return mxEsc(t)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+function upMd(src) {
+  const lines = String(src || "").replace(/\r/g, "").split("\n");
+  while (lines.length && !lines[0].trim()) lines.shift();
+  if (lines.length && /^#{1,6}\s/.test(lines[0])) lines.shift();   // the page has its own heading
+  const out = []; let list = null, para = [];
+  const flush = () => {
+    if (para.length) { out.push(`<p>${upInline(para.join(" "))}</p>`); para = []; }
+    if (list) { out.push(`<ul>${list.join("")}</ul>`); list = null; }
+  };
+  lines.forEach((raw) => {
+    const l = raw.trim();
+    let m;
+    if (!l) { flush(); return; }
+    if ((m = /^#{1,6}\s+(.*)$/.exec(l))) { flush(); out.push(`<h5>${upInline(m[1])}</h5>`); return; }
+    if ((m = /^[-*+]\s+(.*)$/.exec(l))) { if (para.length) { out.push(`<p>${upInline(para.join(" "))}</p>`); para = []; } (list = list || []).push(`<li>${upInline(m[1])}</li>`); return; }
+    if (list) { out.push(`<ul>${list.join("")}</ul>`); list = null; }
+    para.push(l);
+  });
+  flush();
+  return out.join("");
+}
+
+function upRender() {
+  const box = document.getElementById("upd-view"), d = UP.d;
+  if (!box) return;
+  if (!d) { box.innerHTML = '<div class="spinner"></div>'; return; }
+  const app = d.managed_by === "app", newer = !!(d.newer && d.latest) && !app, on = d.enabled !== false;
+  const chip = app ? "" : newer ? '<span class="up-chip">Update available</span>'
+    : d.latest && on ? '<span class="up-chip ok">Up to date</span>' : "";
+  const vers = [`<div><small>This server</small><b>Marquee ${mxEsc(d.current || "")}</b><em>${app ? "Windows app" : "Docker"}</em></div>`];
+  if (!app) {
+    const latest = !on ? ["Not checked", "Checking is off"]
+      : d.latest ? [`Marquee ${d.latest}`, d.published_at ? `Out ${arAgo(d.published_at)}` : ""]
+      : ["Not known yet", d.error ? "" : "Marquee checks once a day"];
+    vers.push(`<div><small>Latest</small><b>${mxEsc(latest[0])}</b><em>${mxEsc(latest[1])}</em></div>`);
+    if (on) vers.push(`<div class="up-now"><span>${d.checked_at ? "Checked " + arAgo(d.checked_at) : "Not checked yet"}</span><button type="button" class="up-btn" data-up="check"${UP.busy ? " disabled" : ""}>${UP.busy ? "Checking…" : "Check now"}</button></div>`);
+  }
+  const parts = [`<h3 class="up-h">${UP_ICON}Updates${chip}</h3>`, `<div class="up-vers${app ? " one" : ""}">${vers.join("")}</div>`];
+  if (!app && on && d.error) parts.push(`<p class="up-err"><i aria-hidden="true"></i>${mxEsc(d.error)}</p>`);
+  if (newer) {
+    const notes = upMd(d.notes);
+    parts.push(`<div class="up-notes"><h4>What's new in ${mxEsc(d.latest)}</h4>${notes || '<p>See the release page for what changed.</p>'}`
+      + (d.release_url ? `<a class="up-more" href="${mxEsc(d.release_url)}" target="_blank" rel="noopener noreferrer">Full release notes on GitHub</a>` : "") + "</div>");
+    const steps = d.steps || [], copy = steps.filter((s) => s.copy), also = steps.filter((s) => !s.copy);
+    parts.push(`<div class="up-how"><p>${mxEsc(d.how || "Marquee can't update its own server, so here are the ways to do it.")} <span>Use the one you set it up with, then reload this page.</span></p>`
+      + `<div class="up-steps">${copy.map((s) => `<div class="up-step"><b>${mxEsc(s.title)}</b><p>${mxEsc(s.text)}</p><div class="up-code"><code>${mxEsc(s.copy)}</code><button type="button" class="up-btn" data-up-copy="${mxEsc(s.id)}">${UP_COPY}<span>Copy</span></button></div></div>`).join("")}</div>`
+      + also.map((s) => `<p class="up-also"><b>${mxEsc(s.title)}${/[?!:.]$/.test(s.title || "") ? "" : ":"}</b> ${mxEsc(s.text)}</p>`).join("") + "</div>");
+  }
+  if (app) {
+    parts.push(`<div class="up-app"><p><b>The Windows app keeps this up to date.</b> It downloads new versions and restarts Marquee for you, so there's nothing to copy here.${upApp() ? "" : " Open Settings, Updates in the app."}</p>`
+      + (upApp() ? `<button type="button" class="up-go" data-up="app">${UP_ICON}Open the app's Updates</button>` : "") + "</div>");
+  } else {
+    parts.push(`<div class="up-row"><div><b>Check for updates every day</b><p>Marquee looks once a day for a newer version. Off: nothing is checked, and no note shows.</p></div>`
+      + `<button type="button" class="ez-sw${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-label="Check for updates every day" data-up="sw"></button></div>`);
+  }
+  box.innerHTML = `<div class="up">${parts.join("")}</div>`;
+}
+
+/* Copy works on a plain http:// address too, where the clipboard API isn't offered. */
+async function upCopy(text) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (e) {}
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0"; ta.style.top = "0";
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
+  ta.remove();
+  return ok;
+}
+
+function upWire() {
+  const note = document.getElementById("upd-note");
+  if (note) note.addEventListener("click", upShow);
+  const box = document.getElementById("upd-view");
+  if (!box) return;
+  box.addEventListener("click", async (ev) => {
+    const cp = ev.target.closest("[data-up-copy]");
+    if (cp) {
+      const s = ((UP.d && UP.d.steps) || []).find((x) => x.id === cp.dataset.upCopy);
+      if (!s) return;
+      const ok = await upCopy(s.copy), lab = cp.querySelector("span");
+      if (!ok) { toast("Couldn't copy. Select the text and copy it instead.", "bad"); return; }
+      if (lab) { lab.textContent = "Copied"; setTimeout(() => { lab.textContent = "Copy"; }, 1600); }
+      return;
+    }
+    const b = ev.target.closest("[data-up]");
+    if (!b) return;
+    if (b.dataset.up === "check") {
+      UP.busy = true; upRender();
+      try { await upLoad(true); } catch (e) { toast(e.message || "Couldn't check for updates.", "bad"); }
+      UP.busy = false; upRender();
+    } else if (b.dataset.up === "app") {
+      if (upApp()) window.pywebview.api.show_setup("updates");
+    } else if (b.dataset.up === "sw") {
+      const want = !b.classList.contains("on");
+      b.disabled = true;
+      try {
+        await api("POST", "/settings/patch", { update_check: want });
+        if (want) { try { await upLoad(true); } catch (e) { await upLoad(); } } else await upLoad();
+      } catch (e) { toast(e.message || "Couldn't save that.", "bad"); b.disabled = false; }
+    }
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  upWire();
+  upLoad();
+  setInterval(() => { if (!document.hidden) upLoad(); }, UP_EVERY);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - UP.at > 30 * 60000) upLoad(); });
+});

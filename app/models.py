@@ -52,6 +52,20 @@ class Settings(BaseModel):
     geolite_db_path: str = ""              # optional path to a MaxMind GeoLite2-City.mmdb for IP geo
     seerr_url: str = ""                     # Seerr base URL (without /api/v1)
     seerr_api_key: str = ""                 # Seerr API key
+    # Sonarr & Radarr: "New on the server" posts for Discord (app/arr). In the desktop app the keys
+    # are DPAPI-encrypted at rest (AppState.save_settings).
+    sonarr_url: str = ""                    # e.g. http://sonarr:8989
+    sonarr_api_key: str = ""
+    radarr_url: str = ""                    # e.g. http://radarr:7878
+    radarr_api_key: str = ""
+    arrivals_hold_new: bool = True          # hold a new show until every episode is in
+    arrivals_quiet_days: int = 3            # post a held show anyway after this many days with no imports
+    arrivals_series: bool = True            # post New series
+    arrivals_seasons: bool = True           # post New season
+    arrivals_episodes: bool = True          # post New episode(s)
+    arrivals_movies: bool = True            # post New movie
+    # Update notices: ask GitHub once a day whether a newer Marquee is out (app/updates.py)
+    update_check: bool = True
     # live sessions over Jellyfin's websocket (falls back to polling on its own)
     live_sessions: bool = True
     # drive & RAID health (reads /sys inside the container; see stats/health.py)
