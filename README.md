@@ -9,6 +9,7 @@
   <img alt="Server: Windows or Docker" src="https://img.shields.io/badge/server-Windows%20%C2%B7%20Docker-2E323B">
   <img alt="Apps: Windows and Android" src="https://img.shields.io/badge/apps-Windows%20%C2%B7%20Android-2E323B">
   <a href="LICENSE"><img alt="License: PolyForm Strict 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20Strict-9B8CFF"></a>
+  <a href="https://buymeacoffee.com/aarondesync"><img alt="Buy me a coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=000000"></a>
 </p>
 
 <p align="center">
@@ -506,6 +507,15 @@ Desync Studios is the only one who changes it or hands out copies. The legal tex
 
 Want to use Marquee in a business? Ask Desync Studios by opening a
 [Question](https://github.com/DesyncStudios/Marquee/issues/new/choose).
+
+## ☕ Support Marquee
+
+Marquee is free for home use, with no ads and no account. If you like it, you can buy me a coffee.
+It helps keep new versions coming. It's completely optional, and Marquee works the same either way.
+
+<p align="center">
+  <a href="https://buymeacoffee.com/aarondesync"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="50"></a>
+</p>
 
 ## 🤝 Who makes Marquee
 
