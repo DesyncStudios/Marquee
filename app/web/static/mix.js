@@ -1058,6 +1058,7 @@ function dzRender() {
   box.querySelectorAll("[data-dz-srv]").forEach((b) => (b.onclick = () => dzPickServer(b.dataset.dzSrv)));
   box.querySelectorAll("[data-dz-item]").forEach((b) => (b.onclick = () => (DZ.step === 5 && !DZ.done ? dzPickItem(b.dataset.dzItem, b) : dzToggle(b.dataset.dzItem, b))));
   box.querySelectorAll("[data-dz-look]").forEach((b) => (b.onclick = () => dzLookOpen(b.dataset.dzLook)));
+  box.querySelectorAll("[data-dz-ich]").forEach((sel) => (sel.onchange = () => dzMoveItem(sel.dataset.dzIch, sel.value, sel)));
   box.querySelectorAll("[data-dz-lk]").forEach((b) => (b.onclick = () => dzLookPick(b.dataset.dzLk === "" ? null : Number(b.dataset.dzLk), box)));
   const tok = box.querySelector("#dz-token");
   if (tok) {
@@ -1067,6 +1068,7 @@ function dzRender() {
   }
   if (DZ.look && DZ.look.list) dzLookPreview(box);
   if (DZ.step === 4 && !DZ.chans && dzOnline(DZ.st) && !DZ.done) dzLoadChannels();
+  else if (box.querySelector(".ez-chpick") && !DZ.chans && !DZ.chanBusy && dzOnline(DZ.st)) dzLoadChannels();
   if (DZ.step === 5 && !DZ.done) dzPreviews(box);
   const h = box.querySelector("h1"); if (h && DZ.focus) { h.setAttribute("tabindex", "-1"); h.focus(); DZ.focus = false; }
 }
@@ -1203,18 +1205,19 @@ function dzDayHTML() {
     ${down ? `<div class="ez-warn" role="alert">${DZ_WARN}<span><b>${mxEsc((st.bot && st.bot.error) || "Your bot is offline right now.")}</b> Marquee keeps trying to connect it. <button class="ez-quiet" type="button" data-dz="refresh">Check again</button></span></div>` : ""}
     ${dzNotice()}
     ${!dzChName(ch) && st.channel_reason ? `<p class="ez-sub">${mxEsc(st.channel_reason)}</p>` : ""}
-    ${dzChName(ch) ? `<div class="ez-where"><span class="dot${down || !ch.can_post ? " off" : ""}"></span>${dzAvatar("ez-av ez-av-sm")}<span><b>${mxEsc(dzBotName())}</b> posts in <b>${mxEsc(dzChName(ch))}</b>${dzSvName(st) ? ` on <b>${mxEsc(dzSvName(st))}</b>` : ""}.</span></div>` : ""}
+    ${dzChName(ch) ? `<div class="ez-where"><span class="dot${down || !ch.can_post ? " off" : ""}"></span>${dzAvatar("ez-av ez-av-sm")}<span><b>${mxEsc(dzBotName())}</b> posts in ${dzSplit() ? "a few channels" : `<b>${mxEsc(dzChName(ch))}</b>`}${dzSvName(st) ? ` on <b>${mxEsc(dzSvName(st))}</b>` : ""}.</span></div>` : ""}
     ${ch && !ch.can_post && !down ? `<div class="ez-warn" role="alert">${DZ_WARN}<span><b>${mxEsc(ch.reason || "Your bot can't post there right now.")}</b> ${mxEsc(ch.fix || "")} <button class="ez-quiet" type="button" data-dz="refresh">Check again</button> <button class="ez-quiet" type="button" data-dz="move">Choose another channel</button></span></div>` : ""}
     ${DZ_ITEMS.map((it) => {
       const s = dzItem(it.key), on = !!s.on;
       const when = on ? (s.last_posted ? `Last posted ${dzAgo(s.last_posted)}.` : "Posts the next time there's something to say.") : "Off.";
       return `<div class="ez-row${on ? "" : " off"}"><div><h3>${it.title}</h3><p>${it.line} ${when}</p>
+        ${on ? dzChPickHTML(it, s) : ""}
         ${s.last_error && on ? `<p class="ez-err">${mxEsc(s.last_error)}</p>` : ""}
         ${DZ_LOOK[it.key] ? `<button class="ez-quiet ez-look-btn" type="button" data-dz-look="${it.key}">Change how it looks</button>` : ""}</div>
         <button type="button" class="ez-sw${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-label="${it.title}" data-dz-item="${it.key}"${down ? " disabled" : ""}></button></div>`;
     }).join("")}
     ${dzNote()}
-    <div class="ez-foot"><button class="ez-quiet" type="button" data-dz="move"${down ? " disabled" : ""}>Post somewhere else</button><button class="ez-quiet" type="button" data-dz="test"${down ? " disabled" : ""}>Send a test message</button><button class="ez-quiet" type="button" data-dz="advanced">Advanced</button></div>
+    <div class="ez-foot"><button class="ez-quiet" type="button" data-dz="move"${down ? " disabled" : ""}>${dzPerItem() ? "Move everything to one channel" : "Post somewhere else"}</button><button class="ez-quiet" type="button" data-dz="test"${down ? " disabled" : ""}>Send a test message</button><button class="ez-quiet" type="button" data-dz="advanced">Advanced</button></div>
     ${DZ.ask ? dzAskHTML() : `<div class="ez-leave"><button class="ez-quiet" type="button" data-dz="clearask"${down ? " disabled" : ""}>Clear your bot's messages</button><button class="ez-quiet" type="button" data-dz="removeask"${down ? " disabled" : ""}>Remove your bot from your Discord</button></div>`}
   </div></div>`;
 }
@@ -1229,8 +1232,43 @@ function dzAskHTML() {
     <div><button class="ez-danger" type="button" data-dz="${clear ? "clear" : "remove"}">${clear ? "Clear messages" : "Remove the bot"}</button><button class="ez-quiet" type="button" data-dz="askcancel">Cancel</button></div></div>`;
 }
 async function dzLoadChannels() {
+  DZ.chanBusy = true;
   try { const d = await api("GET", "/discord/own/channels"); DZ.chans = (d && d.channels) || []; DZ.chanErr = false; }
   catch (e) { DZ.chans = []; DZ.chanErr = true; DZ.note = e.message; }
+  DZ.chanBusy = false;
+  dzRender();
+}
+/* Every post has its own channel (1.0.3): items carry "channel". An older server has one for all. */
+function dzPerItem() { return ((DZ.st && DZ.st.items) || []).some((i) => i && "channel" in i); }
+function dzItemCh(s) { return (s && s.channel) || (DZ.st && DZ.st.channel) || null; }
+function dzSplit() {
+  if (!dzPerItem()) return false;
+  const ids = new Set(((DZ.st && DZ.st.items) || []).filter((i) => i.on && i.channel).map((i) => i.channel.id));
+  return ids.size > 1;
+}
+/* "Posts in #channel": a picker once the channel list is in; plain words until then. */
+function dzChPickHTML(it, s) {
+  if (!dzPerItem()) return "";
+  const cur = dzItemCh(s), down = !dzOnline(DZ.st);
+  const name = cur ? dzChName(cur) : "";
+  if (!DZ.chans || !DZ.chans.length || down) {
+    return name ? `<p class="ez-chpick">Posts in <b>${mxEsc(name)}</b></p>` : "";
+  }
+  const list = DZ.chans.slice();
+  if (cur && !list.some((c) => c.id === cur.id)) list.unshift({ id: cur.id, name: cur.name || "", can_post: false, reason: "", fix: "" });
+  const opts = list.map((c) => `<option value="${mxEsc(c.id)}"${cur && c.id === cur.id ? " selected" : ""}${!c.can_post && !(cur && c.id === cur.id) ? " disabled" : ""}>#${mxEsc(c.name || "unknown")}${c.can_post ? "" : " (can't post)"}</option>`).join("");
+  const warn = cur && cur.can_post === false ? `<p class="ez-err">${mxEsc(cur.reason || "Your bot can't post there right now.")} ${mxEsc(cur.fix || "")}</p>` : "";
+  return `<label class="ez-chpick">Posts in <select data-dz-ich="${it.key}" aria-label="Channel for ${mxEsc(it.title)}">${cur ? "" : '<option value="" selected disabled>Choose a channel</option>'}${opts}</select></label>${warn}`;
+}
+/* Moving a post: it comes down where it was and is posted fresh in the new channel, by your bot. */
+async function dzMoveItem(key, channelId, sel) {
+  if (!channelId) return;
+  if (sel) sel.disabled = true;
+  try {
+    const d = await api("POST", "/discord/own/items", { key, on: true, channel_id: channelId });
+    if (d && d.items) DZ.st.items = d.items;
+    DZ.note = "";
+  } catch (e) { DZ.note = e.message; }
   dzRender();
 }
 async function dzPickChannel(id) {

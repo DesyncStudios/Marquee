@@ -185,6 +185,39 @@ class OwnDiscord:
                             "last_error": "", "design": None})
         return out
 
+    def _item_channel_id(self, key: str, panels: list[dict]) -> str:
+        """Where one item posts (1.0.3): its enabled panel's channel (the first, if several), or for
+        Storage the drive-alert channel."""
+        if key not in PANEL_OF:
+            return self._alert_channel()
+        mine = sorted((p for p in panels if p.get("type") == PANEL_OF[key] and p.get("enabled")
+                       and p.get("channel_id")), key=lambda p: p["id"])
+        return str(mine[0]["channel_id"]) if mine else ""
+
+    async def _items_view(self, panels: list[dict]) -> list[dict]:
+        """The items, each with ``channel`` {id, name, can_post, reason, fix} or ``None`` (off, or its
+        channel can't be found). The key is always there: the console reads it as "1.0.3 or later"."""
+        items = self._items(panels)
+        for item in items:
+            cid = self._item_channel_id(item["key"], panels) if item["on"] else ""
+            item["channel"] = (await self._channel_view(cid))[0] if cid else None
+        return items
+
+    async def _target_channel(self, channel_id: str):
+        """A channel picked for one item: there, and the bot can post in it."""
+        guild = self._need_guild()
+        ch = self._find_channel(guild, channel_id)
+        if ch is None:
+            raise Problem("That channel isn't in your Discord server any more. Choose another one.", "channel", 404)
+        check = self._check(guild, ch)
+        if not check["can_post"]:
+            raise Problem(check["fix"] or check["reason"], "cant_post", 409)
+        names = dict(self.meta.get("channel_names") or {})
+        if names.get(str(ch.id)) != ch.name:
+            names[str(ch.id)] = ch.name
+            await self._save(channel_names=names)
+        return ch
+
     def _channel_id(self, panels: list[dict]) -> str:
         """Where Marquee posts: the one chosen here, else where its items already post."""
         chosen = (self.meta.get("channel") or {}).get("id")
@@ -270,7 +303,7 @@ class OwnDiscord:
         server = _server(guild) if guild is not None else (saved if not online else None)
         if guild is not None and server != saved:
             await self._save(server=server, server_id=server["id"])
-        items = self._items(panels)
+        items = await self._items_view(panels)
         channel, channel_reason = await self._channel_view(self._channel_id(panels))
         return {
             "configured": has_token,
@@ -389,24 +422,38 @@ class OwnDiscord:
         await self.remember(ch.id, msg.id)
         return {"ok": True}
 
-    async def set_item(self, key: str, on: bool) -> dict:
+    async def set_item(self, key: str, on: bool, channel_id=None) -> dict:
+        """Turn one item on or off. With ``channel_id`` (1.0.3), it posts in that channel: an item
+        already on elsewhere is taken down there and posted fresh by the bot in the new one."""
         from .bot.panels import delete_all_panel_messages, refresh_panel
 
         await self.ensure_loaded()
         if key not in ITEMS:
             raise Problem("Marquee can post Now playing, Server health or Storage.", "item", 400)
+        cid = str(channel_id or "").strip()
+        target = await self._target_channel(cid) if on and cid else None
         if key == "storage":
             if on:
-                _, ch = await self._need_channel()
+                ch = target if target is not None else (await self._need_channel())[1]
                 await self._set_alert_channel(str(ch.id))
             else:
                 await self._set_alert_channel("")
-            return {"ok": True, "items": self._items(await self._panels())}
+            return {"ok": True, "items": await self._items_view(await self._panels())}
         panels = await self._panels()
         kind = PANEL_OF[key]
         live = [p for p in panels if p.get("type") == kind and p.get("enabled")]
-        if on and not live:
-            _, ch = await self._need_channel()
+        if on and live and target is not None:
+            for p in live:
+                if str(p.get("channel_id")) == str(target.id):
+                    continue
+                await delete_all_panel_messages(self.state, p)    # what it can't delete (another bot's) stays
+                await self.state.db.update_panel(p["id"], channel_id=str(target.id), message_id=None,
+                                                 messages=None, last_render_hash=None)
+                fresh = await self.state.db.get_panel(p["id"])
+                if fresh:
+                    await _refresh(refresh_panel, self.state, fresh)
+        elif on and not live:
+            ch = target if target is not None else (await self._need_channel())[1]
             resting = next((p for p in panels if p.get("type") == kind), None)
             if resting is not None:        # turned off before: on again keeps its settings
                 await delete_all_panel_messages(self.state, resting)
@@ -425,7 +472,7 @@ class OwnDiscord:
             self._need_bot()                  # only the bot can take its messages down
             for p in live:
                 await self._panel_off(p)
-        return {"ok": True, "items": self._items(await self._panels())}
+        return {"ok": True, "items": await self._items_view(await self._panels())}
 
     async def set_design(self, key: str, template_id) -> dict:
         await self.ensure_loaded()
@@ -451,7 +498,7 @@ class OwnDiscord:
         for p in await self._panels():
             if p.get("type") == PANEL_OF[key]:
                 await self.state.db.update_panel(p["id"], template_id=tid, last_render_hash=None)
-        return {"ok": True, "items": self._items(await self._panels())}
+        return {"ok": True, "items": await self._items_view(await self._panels())}
 
     async def finish(self) -> dict:
         await self.ensure_loaded()

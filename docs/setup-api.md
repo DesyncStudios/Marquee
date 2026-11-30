@@ -691,6 +691,8 @@ Cheap (no call to Discord), so it's safe to ask every 3 seconds while waiting fo
  "available": true, "reason": "", "mode": "own"}
 ```
 
+Since 1.0.3 each item also has `channel`: `{id, name, can_post, reason, fix}` where it posts (Now playing and Server health: the panel's channel; Storage: the drive-alert channel), or `null` when it's off or its channel is gone. The key is always there, so the console can tell a 1.0.3 server from an older one. With the bot offline, the last known name is shown.
+
 - **`configured`:** a token is set (saved in Marquee, `DISCORD_TOKEN`, or an older desktop app).
 - **`token_editable`:** `false` when `DISCORD_TOKEN` (or an older desktop app) sets the token.
   Then **`token_where`** says where to change it, for example "Your bot's token is set where
@@ -740,7 +742,7 @@ Cheap (no call to Discord), so it's safe to ask every 3 seconds while waiting fo
 | `GET /api/discord/own/channels` | | `{"channels": [{id, name, category, can_post, reason, fix}]}`, in Discord's order |
 | `POST /api/discord/own/channel` | `{"channel_id": "456"}` | the `channel` object (`can_post: false` is a normal answer). Items already on move there. |
 | `POST /api/discord/own/test` | | `{"ok": true}`, after posting "Marquee is set up to post here." |
-| `POST /api/discord/own/items` | `{"key": "now_playing", "on": true}` | `{"ok": true, "items": [...]}`; on posts at once |
+| `POST /api/discord/own/items` | `{"key": "now_playing", "on": true}`, optionally `"channel_id": "456"` (1.0.3) | `{"ok": true, "items": [...]}`; on posts at once. With `channel_id`, only that post goes there: its old message comes down (what can't be deleted stays) and the bot posts it fresh. 404 `channel` when the channel is gone, 409 `cant_post` with the fix when the bot can't post there. Storage keeps its channel in `health_alert_channel_id`. |
 | `POST /api/discord/own/design` | `{"key": "now_playing", "template_id": 5}` (`null` for the built-in design) | `{"ok": true, "items": [...]}` |
 | `POST /api/discord/own/finish` | | the GET answer, `setup_done: true` |
 | `POST /api/discord/own/clear` | | **Clear Marquee's messages:** the bot takes down what it posted (every panel's messages, the test messages and Storage heads-ups it remembers, by id; and, where the bot happens to have Read Message History, its other messages among the latest 100 in each channel Marquee used) and turns every item and panel off. The invite doesn't ask for Read Message History. The bot stays. Other people's messages are never touched. The GET answer plus `cleared` (how many came down), `not_deleted` (how many Discord didn't let it delete: still up), `more` (always `false`) and `result`: "Marquee took its messages down. Turn something on to post again.", "Marquee took its other messages down, but Discord didn't let it delete N of them. Delete those in Discord yourself." ("that one" for 1), "Marquee took its messages down, but it couldn't look in every channel it used, so a few may still be there." or "Marquee had no messages up in your Discord server." |

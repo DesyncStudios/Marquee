@@ -147,10 +147,21 @@ def test_the_list_shows_where_a_webhook_posts_once_known(real, monkeypatch):
     state.bot = SimpleNamespace(is_ready=lambda: True, get_channel=lambda c: SimpleNamespace(name="tv"),
                                 get_guild=lambda g: SimpleNamespace(name="Home Media"))
     state.webhooks = WebhookManager(state)
+    # The list asks for the lookup in the background. The test client's event loop ends with each
+    # request, so a task left running there could be cut off mid-flight ("Event loop is closed",
+    # seen only in the full run). Record the ask instead, and do the lookup as a request below.
+    asked = []
+
+    def spawn(coro, name="marquee-task"):
+        asked.append(name)
+        coro.close()
+
+    state.spawn = spawn
     client = make_client(state)
-    assert client.get("/api/webhooks").json()["webhooks"][0]["where"] in (None, {"name": "Sonarr", "channel": "#tv",
-                                                                                    "server": "Home Media"})
+    assert client.get("/api/webhooks").json()["webhooks"][0]["where"] is None
+    assert asked == ["marquee-webhook-where"]
     client.get(f"/api/webhooks/{wid}/discord")
     listed = client.get("/api/webhooks").json()["webhooks"][0]
     assert listed["where"] == {"name": "Sonarr", "channel": "#tv", "server": "Home Media"}
     assert listed["url"] == "" and listed["url_hint"] == "discord.com/api/webhooks/••••"
+    assert asked == ["marquee-webhook-where"]                          # known now: not asked again

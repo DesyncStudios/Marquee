@@ -3,6 +3,13 @@
 A short summary of each Marquee release. The full notes and downloads are on
 [Releases](https://github.com/DesyncStudios/Marquee/releases).
 
+## 1.0.3 (2026-11-30)
+
+- **Pick a channel for each Discord post.** Now playing, Server health and storage alerts each
+  have their own channel on the Discord page. Moving one posts it fresh in the new channel.
+- **Panels recover by themselves.** If a panel's message can't be edited, for example because a
+  different bot posted it, Marquee posts a fresh one instead of getting stuck.
+
 ## 1.0.2 (2026-11-29)
 
 - **Notifications from Sonarr and Radarr.** New shows, seasons, episodes and movies are posted to

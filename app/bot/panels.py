@@ -223,13 +223,15 @@ async def _upsert(channel, prev, embed, view, files=None, content=None) -> str:
             pass  # deleted by someone — recreate it below
         except ValueError:
             pass
-        except discord.Forbidden:
-            raise PanelError(
-                "Missing permission to edit the panel message — the bot needs Send Messages, "
-                "Embed Links and Attach Files in that channel."
-            )
         except discord.HTTPException as exc:
-            raise PanelError(f"Discord rejected the edit: {exc}")
+            # 50005 "Cannot edit a message authored by another user", or a 403 on the edit: the
+            # message isn't this bot's (another bot posted it before). Post a fresh one as this bot;
+            # if the bot really can't post here, the send below says so.
+            if not (isinstance(exc, discord.Forbidden) or getattr(exc, "code", 0) in (50005, 50013)):
+                raise PanelError(f"Discord rejected the edit: {exc}")
+            log.info("A panel message in #%s isn't this bot's to edit; posting a fresh one.",
+                     getattr(channel, "name", "?"))
+            await _try_delete(channel, {"id": prev["id"]})   # usually refused too; then it just stays
         # the failed edit may have read the files; rewind them for the send
         for f in files or []:
             try:

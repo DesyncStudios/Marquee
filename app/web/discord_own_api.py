@@ -76,7 +76,10 @@ async def own_items(request: Request, body: dict | None = None):
     b = _body(body)
     if not isinstance(b.get("on"), bool):
         raise Problem("Say whether to turn it on or off.", "on", 400)
-    return await _own(request).set_item(str(b.get("key") or ""), b["on"])
+    channel_id = b.get("channel_id")
+    if channel_id is not None and not isinstance(channel_id, (str, int)):
+        raise Problem("Choose a channel for it.", "channel", 400)
+    return await _own(request).set_item(str(b.get("key") or ""), b["on"], channel_id)
 
 
 @router.post("/discord/own/design")

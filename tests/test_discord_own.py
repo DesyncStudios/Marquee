@@ -777,3 +777,88 @@ def test_other_gateway_closes_stay_a_plain_error(monkeypatch):
     asyncio.run(state.save_discord(token=GOOD_TOKEN))
     st, _ = _run_until_settled(state)
     assert st["state"] == "error" and st["error"] == "The bot lost its connection to Discord."
+
+
+# --------------------------------------------------- 1.0.3: a channel for every post
+def test_each_post_has_its_own_channel(own):
+    o = own
+    join(o)
+    cinema = o.home.add(600, "cinema", 3)
+    o.call("POST", "/channel", {"channel_id": "456"})
+    for key in ("now_playing", "server_health", "storage"):
+        o.call("POST", "/items", {"key": key, "on": True})
+    v = o.call("GET", "")
+    assert {i["key"]: i["channel"]["name"] for i in v["items"]} == {
+        "now_playing": "marquee", "server_health": "marquee", "storage": "marquee"}
+    assert all(set(i["channel"]) == {"id", "name", "can_post", "reason", "fix"} for i in v["items"])
+
+    r = o.call("POST", "/items", {"key": "now_playing", "on": True, "channel_id": "600"})   # only this one moves
+    assert [m.content for m in cinema.messages] == ["[now_playing]"]
+    assert [m.content for m in o.marquee.messages] == ["[server_status]"]
+    assert {i["key"]: i["channel"]["id"] for i in r["items"]} == {"now_playing": "600", "server_health": "456",
+                                                                   "storage": "456"}
+    o.call("POST", "/items", {"key": "storage", "on": True, "channel_id": "600"})
+    assert o.state.settings.health_alert_channel_id == "600"
+    assert [m.content for m in o.marquee.messages] == ["[server_status]"]
+
+    o.call("POST", "/items", {"key": "server_health", "on": True, "channel_id": "456"})   # where it is: nothing to do
+    assert [m.content for m in o.marquee.messages] == ["[server_status]"]
+    assert o.call("POST", "/items", {"key": "server_health", "on": True, "channel_id": "424242"},
+                  status=404)["code"] == "channel"
+    assert o.call("POST", "/items", {"key": "server_health", "on": True, "channel_id": "789"},
+                  status=409)["code"] == "cant_post"
+    assert [m.content for m in o.marquee.messages] == ["[server_status]"]               # refused: nothing moved
+
+    o.call("POST", "/items", {"key": "now_playing", "on": False})
+    items = {i["key"]: i for i in o.call("GET", "")["items"]}
+    assert items["now_playing"]["channel"] is None and "channel" in items["now_playing"]   # off: null, key kept
+    o.call("POST", "/items", {"key": "now_playing", "on": True, "channel_id": "456"})     # on again, somewhere else
+    assert sorted(m.content for m in o.marquee.messages) == ["[now_playing]", "[server_status]"]
+
+    o.bot.ready = False                                                                   # offline: last known names
+    items = {i["key"]: i["channel"]["name"] for i in o.call("GET", "")["items"]}
+    assert items == {"now_playing": "marquee", "server_health": "marquee", "storage": "cinema"}
+
+
+def test_a_panel_message_another_bot_posted_is_posted_fresh(caplog):
+    import discord
+    from app.bot import panels
+
+    def refused(code):
+        return discord.Forbidden(SimpleNamespace(status=403, reason="Forbidden"),
+                                 {"code": code, "message": "Cannot edit a message authored by another user"})
+
+    class OldMessage:
+        async def edit(self, **kw):
+            raise refused(50005)
+
+        async def delete(self):
+            raise refused(50003)
+
+    class TheChannel:
+        name = "server-status"
+
+        def __init__(self):
+            self.sent = []
+
+        def get_partial_message(self, mid):
+            return OldMessage()
+
+        async def send(self, **kw):
+            self.sent.append(kw)
+            return SimpleNamespace(id=777)
+
+    ch = TheChannel()
+    caplog.set_level("INFO")
+    assert asyncio.run(panels._upsert(ch, {"id": "111"}, None, None)) == "777"           # the new id is kept
+    assert len(ch.sent) == 1 and "isn't this bot's to edit" in caplog.text
+
+    class BadForm(OldMessage):
+        async def edit(self, **kw):
+            raise discord.HTTPException(SimpleNamespace(status=400, reason="Bad Request"),
+                                        {"code": 50035, "message": "Invalid Form Body"})
+
+    ch.get_partial_message = lambda mid: BadForm()
+    with pytest.raises(panels.PanelError):                                               # other errors still say so
+        asyncio.run(panels._upsert(ch, {"id": "111"}, None, None))
+    assert len(ch.sent) == 1
